@@ -1,0 +1,13 @@
+# Crop height system; determining if we can/does it make sense to have multiple crops identifiable by height,
+#  what exactly will be used to represent the crop and be the change in height, 
+# creating a parameter list of potential crops and “watering” height. 
+# Determine how this will be arranged and establish a configuration that is repeatable and easy to set up.
+
+import numpy as np
+
+# Params
+crops = {
+    "barley": 0.7,
+    "wheat": 1.0,
+}
+
