@@ -33,7 +33,7 @@ def Grid(corners, filename):
     return [[c["x"], c["y"]] for c in data["centers"]]
 
 
-def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover = 0.5, takeoff_xy=(0.0, 0.0)):
+def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover = 1.5, takeoff_xy=(0.0, 0.0)):
     start = [0.0, 0.0, z]
     for x, y in centers:
         end = [x - takeoff_xy[0], y - takeoff_xy[1], z]

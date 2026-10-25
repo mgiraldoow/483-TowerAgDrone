@@ -14,18 +14,18 @@ from ae483.myclients import MyCrazyflieClient
 
 # Specify the uri of the drone to which you want to connect (if your radio
 # channel is X, the uri should be 'radio://0/X/2M/E7E7E7E7E7')
-uri = 'radio://0/55/2M/E7E7E7E7E7'
+uri = 'radio://0/25/2M/E7E7E7E7E7'
 
 # Specify the name of the rigid body that corresponds to your active marker
 # deck in the motion capture system. If your marker deck number is X, this name
 # should be 'marker_deck_X'.
-marker_deck_name = 'marker_deck_50'
+marker_deck_name = 'marker_deck_20'
 
 # Specify the marker IDs that correspond to your active marker deck in the
 # motion capture system. If your marker deck number is X, these IDs should be
 # [X + 1, X + 2, X + 3, X + 4]. They are listed in clockwise order (viewed
 # top-down), starting from the front.
-marker_deck_ids = [51, 52, 53, 54]
+marker_deck_ids = [21, 22, 23, 24]
 
 # -- MAY CHANGE FROM FLIGHT TO FLIGHT --
 
@@ -36,10 +36,10 @@ use_mocap = False
 use_controller = True
 
 # Specify whether or not to use a custom observer
-use_observer = False
+use_observer = True
 
 # Specify the name of the file in which to save flight data
-data_filename = '04_hardware_data.json'
+data_filename = 'lab08_takeoff_01.json'
 
 # Specify the name of the file from which to read control gains, or None if
 # this flight does not use a custom controller. This file is written by your
@@ -48,20 +48,7 @@ gains_filename = 'gains.json' if use_controller else None
 
 # Specify the variables you want to log at 100 Hz from the drone
 variables = [
-    # WHEN RUNNING DEFAULT CONTROLLER
-    # State estimates
-    'stateEstimate.x',
-    'stateEstimate.y',
-    'stateEstimate.z',
-    'stateEstimate.yaw',
-    'stateEstimate.pitch',
-    'stateEstimate.roll',
-    # Desired position
-    'ctrltarget.x',
-    'ctrltarget.y',
-    'ctrltarget.z',
-    # WHEN RUNNING CUSTOM CONTROLLER
-    # State
+    # State estimates (custom observer)
     'ae483log.p_x',
     'ae483log.p_y',
     'ae483log.p_z',
@@ -71,28 +58,38 @@ variables = [
     'ae483log.v_x',
     'ae483log.v_y',
     'ae483log.v_z',
+    # State estimates (default observer)
+    'stateEstimate.x',
+    'stateEstimate.y',
+    'stateEstimate.z',
+    'stateEstimate.yaw',
+    'stateEstimate.pitch',
+    'stateEstimate.roll',
+    'stateEstimate.vx',
+    'stateEstimate.vy',
+    'stateEstimate.vz',
+    # Measurements
     'ae483log.w_x',
     'ae483log.w_y',
     'ae483log.w_z',
-    # Desired position
+    'ae483log.n_x',
+    'ae483log.n_y',
+    'ae483log.r',
+    'ae483log.a_z',
+    # Desired position (custom controller)
     'ae483log.p_x_des',
     'ae483log.p_y_des',
     'ae483log.p_z_des',
+    # Desired position (default controller)
+    'ctrltarget.x',
+    'ctrltarget.y',
+    'ctrltarget.z',
     # Motor power commands
     'ae483log.m_1',
     'ae483log.m_2',
     'ae483log.m_3',
     'ae483log.m_4',
-    # bat
-    'pm.vbat',
-	'pm.state',
-	'pm.batteryLevel'
-    # # er
-    # 'ae483log.er_x',
-    # 'ae483log.er_y',
-    # 'ae483log.er_z'
 ]
-
 
 ###################################
 # FLIGHT CODE
@@ -145,25 +142,19 @@ try:
     # Arm the drone. Brushless drones will not spin their motors until they are
     # armed. Brushed drones do not need to be armed, but arming them does no
     # harm, so the same flight code works for both.
-    
     drone_client.arm()
 
+    # Pause before takeoff
+    # Arm the drone. Brushless drones will not spin their motors until they are
+    # armed. Brushed drones do not need to be armed, but arming them does no
+    # harm, so the same flight code works for both.
+    drone_client.arm()
 
-    #drone_client.move(0.0, 0.0, 0.30, 0.0, 2.0)
+    # Pause before takeoff
+    drone_client.stop(1.0)
 
     # Graceful takeoff
-    drone_client.move(0.0, 0.0, 0.20, 0.0, 1.0)
-    drone_client.move(0.0, 0.0, 0.35, 0.0, 1.0)
-    drone_client.move(0.0, 0.0, 0.50, 0.0, 1.0)
-
-    # Hover for ten seconds
-    drone_client.move(0.0, 0.0, 0.50, 0.0, 10.0)
-
-    # Graceful landing
-    drone_client.move(0.0, 0.0, 0.50, 0.0, 1.0)
-    drone_client.move(0.0, 0.0, 0.35, 0.0, 1.0)
-    drone_client.move(0.0, 0.0, 0.20, 0.0, 1.0)
-    
+    drone_client.move(0.0, 0.0, 0.20, 0.0, 2.0)
 
     # Pause after landing
     drone_client.stop(1.0)
@@ -207,3 +198,7 @@ finally:
         json.dump(data, outfile, sort_keys=False)
     os.replace(temporary_filename, data_filename)
     print(f'Wrote flight data to {data_filename}')
+
+
+    # uv run ae483-flash "radio://0/25/2M/E7E7E7E7E7" --brushless
+    # uv run ae483-reboot "radio://0/25/2M/E7E7E7E7E7"

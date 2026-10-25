@@ -15,14 +15,14 @@ import scan
 ###################################
 # PARAMETERS
 
-uri = 'radio://0/55/2M/E7E7E7E7E7'
-marker_deck_name = 'marker_deck_50'
-marker_deck_ids = [51, 52, 53, 54]
+uri = 'radio://0/25/2M/E7E7E7E7E7'
+marker_deck_name = 'marker_deck_20'
+marker_deck_ids = [21, 22, 23, 24]
 
-use_mocap = False
+use_mocap = True
 
-use_controller = True
-use_observer = True
+use_controller = False
+use_observer = False
 gains_filename = 'gains.json' if use_controller else None
 
 # Specify the name of the file in which to save flight data
@@ -31,19 +31,7 @@ data_filename = 'm1t5_.json'
 # Specify the variables you want to log at 100 Hz from the drone
 variables = [
     # WHEN RUNNING DEFAULT CONTROLLER
-    # State estimates
-    'stateEstimate.x',
-    'stateEstimate.y',
-    'stateEstimate.z',
-    'stateEstimate.yaw',
-    'stateEstimate.pitch',
-    'stateEstimate.roll',
-    # Desired position
-    'ctrltarget.x',
-    'ctrltarget.y',
-    'ctrltarget.z',
-    # WHEN RUNNING CUSTOM CONTROLLER
-    # State
+    # State estimates (custom observer)
     'ae483log.p_x',
     'ae483log.p_y',
     'ae483log.p_z',
@@ -53,13 +41,32 @@ variables = [
     'ae483log.v_x',
     'ae483log.v_y',
     'ae483log.v_z',
+    # State estimates (default observer)
+    'stateEstimate.x',
+    'stateEstimate.y',
+    'stateEstimate.z',
+    'stateEstimate.yaw',
+    'stateEstimate.pitch',
+    'stateEstimate.roll',
+    'stateEstimate.vx',
+    'stateEstimate.vy',
+    'stateEstimate.vz',
+    # Measurements
     'ae483log.w_x',
     'ae483log.w_y',
     'ae483log.w_z',
-    # Desired position
+    'ae483log.n_x',
+    'ae483log.n_y',
+    'ae483log.r',
+    'ae483log.a_z',
+    # Desired position (custom controller)
     'ae483log.p_x_des',
     'ae483log.p_y_des',
     'ae483log.p_z_des',
+    # Desired position (default controller)
+    'ctrltarget.x',
+    'ctrltarget.y',
+    'ctrltarget.z',
     # Motor power commands
     'ae483log.m_1',
     'ae483log.m_2',
@@ -115,6 +122,9 @@ try:
     drone_client.arm()
 
     drone_client.stop(2.0)
+
+    #drone_client.move(0, 0, 0.5, 0, 5)
+    
     # want to print out happenings here
     fly.Takeoff(drone_client, height)
 
@@ -123,6 +133,21 @@ try:
     # survey.Survey()
     # Here a fake M1Survey() as opposed to real survey to just get our fake points, returns corner points
     corners = M1SurveyResults.M1Survey()
+
+    #larp
+    # drone_client.move_smooth([0, 0, height], corners[1], 0.0, 0.2)
+
+    # drone_client.move_smooth(corners[1], corners[2], 0.0, 0.2)
+
+    # drone_client.move_smooth(corners[2], corners[3], 0.0, 0.2)
+
+    # drone_client.move_smooth(corners[3], corners[0], 0.0, 0.2)
+
+    # drone_client.move(*corners[1], 0, 4)
+    # drone_client.move(*corners[2], 0, 4)
+    # drone_client.move(*corners[3], 0, 4)
+    # drone_client.move(*corners[0], 0, 4)
+
     # now, in grid.py, Grid(). Takes in the d_A and the rest from above, and grids them and puts the data in griddata_filename
     centers = grid.Grid(corners, griddata_filename)
     # now, in grid.py, GridFlight(). Takes in the griddata and returns the series of drone_client.move_smooth needed to go to the center of each grid square
@@ -174,3 +199,7 @@ finally:
         json.dump(data, outfile, sort_keys=False)
     os.replace(temporary_filename, data_filename)
     print(f'Wrote flight data to {data_filename}')
+
+
+    # uv run ae483-flash "radio://0/25/2M/E7E7E7E7E7" --brushless
+    # uv run ae483-reboot "radio://0/25/2M/E7E7E7E7E7"
