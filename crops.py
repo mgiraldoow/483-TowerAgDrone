@@ -6,8 +6,17 @@
 import numpy as np
 
 # Params
-crops = {
-    "barley": 0.7,
-    "wheat": 1.0,
+crop = {
+    "cotton": {
+        "water": 1,
+        "height": 0.5
+    },
+    "corn": {
+        "water": 0.425,
+        "height": 1
+    },
+    "cabbage": {
+        "water": 0.650,
+        "height": 0.25
+    }
 }
-
