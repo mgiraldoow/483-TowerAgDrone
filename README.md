@@ -33,3 +33,5 @@ Live updating on HUD
 - move function timeout
 - append to thing for matplotlib
 
+Changing/Sending XYZ of corners to the crazyflie software? for having our true position?(or actually just do by hand and to then compare the calcs against that true position)
+
