@@ -1,0 +1,10 @@
+# Ignore ColdFusion cache directories
+.cfcache/
+
+# Ignore Python cache directories
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ignore VS Code project settings
+.vscode/
