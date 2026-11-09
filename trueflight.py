@@ -4,50 +4,34 @@
 import json
 import os
 from ae483.clients import QualisysClient
-from ae483.myclients import MyCrazyflieClient
+from tools.myclients import MyCrazyflieClient
 
+import fly
+import hud
+import breaking.survey as survey
+import grid
+import crops
+import scan
 
 ###################################
 # PARAMETERS
 
-# -- PROBABLY THE SAME FOR EVERY FLIGHT IN LABS 1-10 --
-
-# Specify the uri of the drone to which you want to connect (if your radio
-# channel is X, the uri should be 'radio://0/X/2M/E7E7E7E7E7')
 uri = 'radio://0/25/2M/E7E7E7E7E7'
-
-# Specify the name of the rigid body that corresponds to your active marker
-# deck in the motion capture system. If your marker deck number is X, this name
-# should be 'marker_deck_X'.
 marker_deck_name = 'marker_deck_20'
-
-# Specify the marker IDs that correspond to your active marker deck in the
-# motion capture system. If your marker deck number is X, these IDs should be
-# [X + 1, X + 2, X + 3, X + 4]. They are listed in clockwise order (viewed
-# top-down), starting from the front.
 marker_deck_ids = [21, 22, 23, 24]
 
-# -- MAY CHANGE FROM FLIGHT TO FLIGHT --
+use_mocap = True
 
-# Specify whether or not to use the motion capture system
-use_mocap = False
-
-# Specify whether or not to use a custom controller
-use_controller = True
-
-# Specify whether or not to use a custom observer
-use_observer = True
+use_controller = False
+use_observer = False
+gains_filename = 'gains.json' if use_controller else None
 
 # Specify the name of the file in which to save flight data
-data_filename = 'lab08_takeoff_01.json'
-
-# Specify the name of the file from which to read control gains, or None if
-# this flight does not use a custom controller. This file is written by your
-# design notebook.
-gains_filename = 'gains.json' if use_controller else None
+data_filename = 'm1t5_.json'
 
 # Specify the variables you want to log at 100 Hz from the drone
 variables = [
+    # WHEN RUNNING DEFAULT CONTROLLER
     # State estimates (custom observer)
     'ae483log.p_x',
     'ae483log.p_y',
@@ -89,6 +73,33 @@ variables = [
     'ae483log.m_2',
     'ae483log.m_3',
     'ae483log.m_4',
+    # bat
+    'pm.vbat',
+	'pm.state',
+	'pm.batteryLevel',
+
+    # true tower pos
+    'trueposlog.x0',
+    'trueposlog.y0',
+    'trueposlog.z0',
+
+    'trueposlog.x1',
+    'trueposlog.y1',
+    'trueposlog.z1',
+
+    'trueposlog.x2',
+    'trueposlog.y2',
+    'trueposlog.z2',
+
+    'trueposlog.x3',
+    'trueposlog.y3',
+    'trueposlog.z3',
+
+    # distances
+    'dlog.d0',
+    'dlog.d1',
+    'dlog.d2',
+    'dlog.d3'
 ]
 
 ###################################
@@ -115,46 +126,40 @@ drone_client = MyCrazyflieClient(
     variables=variables,
 )
 
-# Create this now so that it always exists, even if we never get far enough to
-# connect to the motion capture system
 mocap_client = None
 
-# Everything from here until "finally" is what happens during your flight. If
-# anything goes wrong - including if you press Ctrl-C - the code in the
-# "finally" block still runs, stopping the motors, disarming the drone, and
-# disconnecting.
+griddata_filename = 'flight_griddata_.json'
+height = 0.5
 try:
-    # Wait until the client is fully connected to the drone and until the state
-    # estimate has had time to converge
     drone_client.wait_until_ready()
-
-    # Send the control gains to the drone and confirm they arrived. This does
-    # nothing if gains is None. It happens before the motion capture system is
-    # started so that as little time as possible passes between the start of
-    # motion capture data and the start of flight - the smaller that gap, the
-    # easier it is to align the two sets of data afterward.
     drone_client.set_gains(gains)
-
     # Create and start the client that will connect to the motion capture system
     if use_mocap:
         mocap_client = QualisysClient([{'name': marker_deck_name, 'callback': None}])
 
-    # Arm the drone. Brushless drones will not spin their motors until they are
-    # armed. Brushed drones do not need to be armed, but arming them does no
-    # harm, so the same flight code works for both.
     drone_client.arm()
+    drone_client.stop(2.0)
 
-    # Pause before takeoff
-    # Arm the drone. Brushless drones will not spin their motors until they are
-    # armed. Brushed drones do not need to be armed, but arming them does no
-    # harm, so the same flight code works for both.
-    drone_client.arm()
+    # Printing 
+    # Waiting for HUD(Change everything to wait() for start in HUD)
+    hud.launch()
 
-    # Pause before takeoff
-    drone_client.stop(1.0)
+    survey.SurveyFlight(drone_client)
 
-    # Graceful takeoff
-    drone_client.move(0.0, 0.0, 0.20, 0.0, 2.0)
+    corners = survey.Survey()
+
+    centers = grid.Grid(corners, griddata_filename)
+
+    # does the thing, with recursive checking for water and going
+    while(scan.cells_checked < scan.cells):
+        if(crops.WATER > max(c["water"] for c in crops.CROPS.values())):
+            scan.Scan(centers, griddata_filename)
+        else:
+            fly.Home(drone_client)
+    
+
+
+    fly.Land(drone_client, height)
 
     # Pause after landing
     drone_client.stop(1.0)
@@ -193,11 +198,19 @@ finally:
     # That way, if anything interrupts the writing, you are left with your
     # previous data file rather than with a half-written one that cannot be
     # read at all.
-    temporary_filename = data_filename + '.partial'
+
+    # write to data folder for cleaner structure
+
+    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+    os.makedirs(data_dir, exist_ok=True)
+
+    data_path = os.path.join(data_dir, data_filename)
+
+    temporary_filename = data_path + '.partial'
     with open(temporary_filename, 'w') as outfile:
         json.dump(data, outfile, sort_keys=False)
-    os.replace(temporary_filename, data_filename)
-    print(f'Wrote flight data to {data_filename}')
+    os.replace(temporary_filename, data_path)
+    print(f'Wrote flight data to {data_path}')
 
 
     # uv run ae483-flash "radio://0/25/2M/E7E7E7E7E7" --brushless

@@ -62,6 +62,27 @@ static float n_y = 0.0f;
 static float r = 0.0f;
 static float a_z = 0.0f;
 
+// Loco positions and distances
+static float x0 = 0.0f;
+static float y0 = 0.0f;
+static float z0 = 0.0f;
+static float d0 = 0.0f;
+
+static float x1 = 0.0f;
+static float y1 = 0.0f;
+static float z1 = 0.0f;
+static float d1 = 0.0f;
+
+static float x2 = 0.0f;
+static float y2 = 0.0f;
+static float z2 = 0.0f;
+static float d2 = 0.0f;
+
+static float x3 = 0.0f;
+static float y3 = 0.0f;
+static float z3 = 0.0f;
+static float d3 = 0.0f;
+
 // Constants
 static float k_flow = 4.09255568f;
 static float g = 9.81f;
@@ -128,6 +149,31 @@ void ae483UpdateWithDistance(distanceMeasurement_t *meas)
   //  meas->y         float     y position of this anchor
   //  meas->z         float     z position of this anchor
   //  meas->distance  float     the measured distance
+
+  if (meas->anchorId == 0) {
+    x0 = meas->x;
+    y0 = meas->y;
+    z0 = meas->z;
+    d0 = meas->distance;
+  }
+  if (meas->anchorId == 1) {
+    x1 = meas->x;
+    y1 = meas->y;
+    z1 = meas->z;
+    d1 = meas->distance;
+  }
+  if (meas->anchorId == 2) {
+    x2 = meas->x;
+    y2 = meas->y;
+    z2 = meas->z;
+    d2 = meas->distance;
+  }
+  if (meas->anchorId == 3) {
+    x3 = meas->x;
+    y3 = meas->y;
+    z3 = meas->z;
+    d3 = meas->distance;
+  }
 }
 
 void ae483UpdateWithPosition(positionMeasurement_t *meas)
@@ -355,6 +401,33 @@ LOG_ADD(LOG_FLOAT,       n_y,                    &n_y)
 LOG_ADD(LOG_FLOAT,       r,                      &r)
 LOG_ADD(LOG_FLOAT,       a_z,                    &a_z)
 LOG_GROUP_STOP(ae483log)
+
+// log of truth params
+LOG_GROUP_START(trueposlog)
+LOG_ADD(LOG_FLOAT,          x0,                     &x0)
+LOG_ADD(LOG_FLOAT,          y0,                     &y0)
+LOG_ADD(LOG_FLOAT,          z0,                     &z0)
+
+LOG_ADD(LOG_FLOAT,          x1,                     &x1)
+LOG_ADD(LOG_FLOAT,          y1,                     &y1)
+LOG_ADD(LOG_FLOAT,          z1,                     &z1)
+
+LOG_ADD(LOG_FLOAT,          x2,                     &x2)
+LOG_ADD(LOG_FLOAT,          y2,                     &y2)
+LOG_ADD(LOG_FLOAT,          z2,                     &z2)
+
+LOG_ADD(LOG_FLOAT,          x3,                     &x3)
+LOG_ADD(LOG_FLOAT,          y3,                     &y3)
+LOG_ADD(LOG_FLOAT,          z3,                     &z3)
+LOG_GROUP_STOP(trueposlog)
+
+LOG_GROUP_START(dlog)
+LOG_ADD(LOG_FLOAT,          d0,                     &d0)
+LOG_ADD(LOG_FLOAT,          d1,                     &d1)
+LOG_ADD(LOG_FLOAT,          d2,                     &d2)
+LOG_ADD(LOG_FLOAT,          d3,                     &d3)
+LOG_GROUP_STOP(dlog)
+
 
 //                1234567890123456789012345 <-- max total length
 //                group   .name

@@ -7,7 +7,6 @@ from ae483.clients import QualisysClient
 from ae483.myclients import MyCrazyflieClient
 
 import fly
-import surveyLARP
 import M1SurveyResults
 import grid
 import scan

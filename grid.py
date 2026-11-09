@@ -1,8 +1,8 @@
 import json
-import sys
 import numpy as np
 import M1SurveyResults
 
+# hardcoded to 3, want to make it variable by detected W and H
 ROWS, COLS = 3, 3
 
 def point(corners, u, v):
@@ -34,6 +34,7 @@ def Grid(corners, filename):
 
 
 def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover = 1.5, takeoff_xy=(0.0, 0.0)):
+    # special flight for test and milestone 1 test and milestone 2 RMS goal
     start = [0.0, 0.0, z]
     for x, y in centers:
         end = [x - takeoff_xy[0], y - takeoff_xy[1], z]
@@ -42,9 +43,3 @@ def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover = 1.5, takeoff_xy
         drone_client.move(*end, 0.0, hover)
         start = end
     drone_client.move_smooth(start, [0.0, 0.0, z], 0.0, speed)
-
-
-if __name__ == "__main__":
-    corners = np.asarray(M1SurveyResults.M1Survey())
-    for i, (row, col, x, y) in enumerate(cell_centers(corners), 1):
-        print(f"{i}  r{row}c{col}  x={x:.3f}  y={y:.3f}")

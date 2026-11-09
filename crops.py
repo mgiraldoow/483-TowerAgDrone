@@ -1,22 +1,31 @@
-# Crop height system; determining if we can/does it make sense to have multiple crops identifiable by height,
-#  what exactly will be used to represent the crop and be the change in height, 
-# creating a parameter list of potential crops and “watering” height. 
-# Determine how this will be arranged and establish a configuration that is repeatable and easy to set up.
-
 import numpy as np
 
+
+# resource meter
+WATER = 1.0
+
+# 4x4x2 blocks
+block_height = 2.0*0.3048 # in to m
+
+water_base = 0.2
 # Params
-crop = {
-    "cotton": {
-        "water": 1,
-        "height": 0.5
+CROPS = {
+    "Cotton": {
+        "water": 1*water_base,
+        "height": 2*block_height
     },
-    "corn": {
-        "water": 0.425,
-        "height": 1
+    "Corn": {
+        "water": 0.425*water_base,
+        "height": 4*block_height
     },
-    "cabbage": {
-        "water": 0.650,
-        "height": 0.25
+    "Cabbage": {
+        "water": 0.650*water_base,
+        "height": 1*block_height
     }
 }
+
+def identify(measured_height):
+    # closest crop by height
+    return min(CROPS, key=lambda name: abs(CROPS[name]["height"] - measured_height))
+
+

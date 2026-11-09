@@ -1,5 +1,4 @@
-import numpy as np
-
+# helpers for flight
 
 def Takeoff(drone_client, z = 0.5):
     # Graceful takeoff
@@ -17,8 +16,10 @@ def Land(drone_client, z = 0.5):
     
     return None
 
-# want gohome at current z whatever it is, and maybe a from wherever to smooth flight
-def goHome(drone_client, z = 0.5):
-    drone_client.move(0.0, 0.0, z, 0.0, 3)
 
+def Home(drone_client, x, y, z = 0.5, time = 3):
+    # want gohome at current z whatever it is, and maybe a from wherever to smooth flight
+    #drone_client.move(0.0, 0.0, z, 0.0, 3)
+    drone_client.move_smooth([x, y, z], [0., 0., 0.50], 0.0, time)
+    Land(drone_client, z)
     return None
