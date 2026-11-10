@@ -6,7 +6,6 @@ import os
 from ae483.clients import QualisysClient
 from tools.myclients import MyCrazyflieClient
 
-import fly
 import hud
 import breaking.survey as survey
 import grid
@@ -33,73 +32,43 @@ data_filename = 'm1t5_.json'
 variables = [
     # WHEN RUNNING DEFAULT CONTROLLER
     # State estimates (custom observer)
-    'ae483log.p_x',
-    'ae483log.p_y',
-    'ae483log.p_z',
-    'ae483log.psi',
-    'ae483log.theta',
-    'ae483log.phi',
-    'ae483log.v_x',
-    'ae483log.v_y',
-    'ae483log.v_z',
+    'ae483log.p_x', 'ae483log.p_y', 'ae483log.p_z',
+    'ae483log.psi', 'ae483log.theta', 'ae483log.phi',
+    'ae483log.v_x', 'ae483log.v_y', 'ae483log.v_z',
+
     # State estimates (default observer)
-    'stateEstimate.x',
-    'stateEstimate.y',
-    'stateEstimate.z',
-    'stateEstimate.yaw',
-    'stateEstimate.pitch',
-    'stateEstimate.roll',
-    'stateEstimate.vx',
-    'stateEstimate.vy',
-    'stateEstimate.vz',
+    'stateEstimate.x', 'stateEstimate.y', 'stateEstimate.z',
+    'stateEstimate.yaw', 'stateEstimate.pitch', 'stateEstimate.roll',
+    'stateEstimate.vx', 'stateEstimate.vy', 'stateEstimate.vz',
+
     # Measurements
-    'ae483log.w_x',
-    'ae483log.w_y',
-    'ae483log.w_z',
-    'ae483log.n_x',
-    'ae483log.n_y',
+    'ae483log.w_x', 'ae483log.w_y', 'ae483log.w_z',
+    'ae483log.n_x', 'ae483log.n_y',
     'ae483log.r',
     'ae483log.a_z',
+
     # Desired position (custom controller)
-    'ae483log.p_x_des',
-    'ae483log.p_y_des',
-    'ae483log.p_z_des',
+    'ae483log.p_x_des', 'ae483log.p_y_des', 'ae483log.p_z_des',
+
     # Desired position (default controller)
-    'ctrltarget.x',
-    'ctrltarget.y',
-    'ctrltarget.z',
+    'ctrltarget.x', 'ctrltarget.y', 'ctrltarget.z',
+
     # Motor power commands
-    'ae483log.m_1',
-    'ae483log.m_2',
-    'ae483log.m_3',
-    'ae483log.m_4',
+    'ae483log.m_1', 'ae483log.m_2', 'ae483log.m_3', 'ae483log.m_4',
+
     # bat
     'pm.vbat',
 	'pm.state',
 	'pm.batteryLevel',
 
     # true tower pos
-    'trueposlog.x0',
-    'trueposlog.y0',
-    'trueposlog.z0',
-
-    'trueposlog.x1',
-    'trueposlog.y1',
-    'trueposlog.z1',
-
-    'trueposlog.x2',
-    'trueposlog.y2',
-    'trueposlog.z2',
-
-    'trueposlog.x3',
-    'trueposlog.y3',
-    'trueposlog.z3',
+    'trueposlog.x0', 'trueposlog.y0', 'trueposlog.z0',
+    'trueposlog.x1', 'trueposlog.y1', 'trueposlog.z1',
+    'trueposlog.x2', 'trueposlog.y2', 'trueposlog.z2',
+    'trueposlog.x3', 'trueposlog.y3', 'trueposlog.z3',
 
     # distances
-    'dlog.d0',
-    'dlog.d1',
-    'dlog.d2',
-    'dlog.d3'
+    'dlog.d0', 'dlog.d1', 'dlog.d2', 'dlog.d3'
 ]
 
 ###################################
@@ -139,14 +108,17 @@ try:
 
     drone_client.arm()
     drone_client.stop(2.0)
+    drone_client.setpoint = [0.0, 0.0, 0.0]
 
     # Printing 
     # Waiting for HUD(Change everything to wait() for start in HUD)
     hud.launch()
-
+    
+    drone_client.time_log('START')
     survey.SurveyFlight(drone_client)
-
+    drone_client.time_log('SURVEY DONE')
     corners = survey.Survey()
+
 
     centers = grid.Grid(corners, griddata_filename)
 
@@ -155,11 +127,12 @@ try:
         if(crops.WATER > max(c["water"] for c in crops.CROPS.values())):
             scan.Scan(centers, griddata_filename)
         else:
-            fly.Home(drone_client)
+            drone_client.home()
     
 
 
-    fly.Land(drone_client, height)
+    drone_client.land(height)
+    drone_client.time_log('END')
 
     # Pause after landing
     drone_client.stop(1.0)

@@ -275,7 +275,12 @@ void controllerAE483(control_t *control,
   }
 
   // State estimates
-  if (use_observer) {
+  if (!gains_are_set) {
+    // Do not update the state estimates (either with the default or
+    // the custom observer) until after gains are set, a process that
+    // can take several seconds.
+  
+  } else if (use_observer) {
     n_x_err = k_flow * (v_x / p_z_eq - w_y) - n_x;
     n_y_err = k_flow * (v_y / p_z_eq + w_x) - n_y;
     r_err = p_z - r;
@@ -288,9 +293,13 @@ void controllerAE483(control_t *control,
     float theta_dot = w_y - 0.0136195585f * n_x_err;
     float phi_dot = w_x + 0.0151666054f * n_y_err;
 
+ 
     float v_x_dot = g * theta - 0.214433101f * n_x_err;
-    float v_y_dot = -g * phi - 0.235267170f * n_y_err;
+    float v_y_dot = -g * phi - 0.2352767170f * n_y_err;
     float v_z_dot = a_z - g - 78.0554266f * r_err;
+
+    
+    // Update state estimates
 
     p_x += dt * p_x_dot;
     p_y += dt * p_y_dot;
@@ -393,9 +402,9 @@ LOG_ADD(LOG_UINT16,      m_3,                    &m_3)
 LOG_ADD(LOG_UINT16,      m_4,                    &m_4)
 LOG_ADD(LOG_FLOAT,       tau_x_cmd,              &tau_x_cmd)
 LOG_ADD(LOG_FLOAT,       tau_y_cmd,              &tau_y_cmd)
-LOG_ADD(LOG_FLOAT,             e_x,                    &e_x)
-LOG_ADD(LOG_FLOAT,             e_y,                    &e_y)
-LOG_ADD(LOG_FLOAT,             e_z,                    &e_z)
+LOG_ADD(LOG_FLOAT,       e_x,                    &e_x)
+LOG_ADD(LOG_FLOAT,       e_y,                    &e_y)
+LOG_ADD(LOG_FLOAT,       e_z,                    &e_z)
 LOG_ADD(LOG_FLOAT,       n_x,                    &n_x)
 LOG_ADD(LOG_FLOAT,       n_y,                    &n_y)
 LOG_ADD(LOG_FLOAT,       r,                      &r)
@@ -404,28 +413,28 @@ LOG_GROUP_STOP(ae483log)
 
 // log of truth params
 LOG_GROUP_START(trueposlog)
-LOG_ADD(LOG_FLOAT,          x0,                     &x0)
-LOG_ADD(LOG_FLOAT,          y0,                     &y0)
-LOG_ADD(LOG_FLOAT,          z0,                     &z0)
+LOG_ADD(LOG_FLOAT,       x0,                     &x0)
+LOG_ADD(LOG_FLOAT,       y0,                     &y0)
+LOG_ADD(LOG_FLOAT,       z0,                     &z0)
 
-LOG_ADD(LOG_FLOAT,          x1,                     &x1)
-LOG_ADD(LOG_FLOAT,          y1,                     &y1)
-LOG_ADD(LOG_FLOAT,          z1,                     &z1)
+LOG_ADD(LOG_FLOAT,       x1,                     &x1)
+LOG_ADD(LOG_FLOAT,       y1,                     &y1)
+LOG_ADD(LOG_FLOAT,       z1,                     &z1)
 
-LOG_ADD(LOG_FLOAT,          x2,                     &x2)
-LOG_ADD(LOG_FLOAT,          y2,                     &y2)
-LOG_ADD(LOG_FLOAT,          z2,                     &z2)
+LOG_ADD(LOG_FLOAT,       x2,                     &x2)
+LOG_ADD(LOG_FLOAT,       y2,                     &y2)
+LOG_ADD(LOG_FLOAT,       z2,                     &z2)
 
-LOG_ADD(LOG_FLOAT,          x3,                     &x3)
-LOG_ADD(LOG_FLOAT,          y3,                     &y3)
-LOG_ADD(LOG_FLOAT,          z3,                     &z3)
+LOG_ADD(LOG_FLOAT,       x3,                     &x3)
+LOG_ADD(LOG_FLOAT,       y3,                     &y3)
+LOG_ADD(LOG_FLOAT,       z3,                     &z3)
 LOG_GROUP_STOP(trueposlog)
 
 LOG_GROUP_START(dlog)
-LOG_ADD(LOG_FLOAT,          d0,                     &d0)
-LOG_ADD(LOG_FLOAT,          d1,                     &d1)
-LOG_ADD(LOG_FLOAT,          d2,                     &d2)
-LOG_ADD(LOG_FLOAT,          d3,                     &d3)
+LOG_ADD(LOG_FLOAT,       d0,                     &d0)
+LOG_ADD(LOG_FLOAT,       d1,                     &d1)
+LOG_ADD(LOG_FLOAT,       d2,                     &d2)
+LOG_ADD(LOG_FLOAT,       d3,                     &d3)
 LOG_GROUP_STOP(dlog)
 
 

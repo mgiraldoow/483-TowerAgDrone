@@ -1,6 +1,5 @@
 import json
 import numpy as np
-import M1SurveyResults
 
 # hardcoded to 3, want to make it variable by detected W and H
 ROWS, COLS = 3, 3
@@ -33,13 +32,25 @@ def Grid(corners, filename):
     return [[c["x"], c["y"]] for c in data["centers"]]
 
 
-def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover = 1.5, takeoff_xy=(0.0, 0.0)):
-    # special flight for test and milestone 1 test and milestone 2 RMS goal
-    start = [0.0, 0.0, z]
-    for x, y in centers:
-        end = [x - takeoff_xy[0], y - takeoff_xy[1], z]
+# def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover = 0.5, takeoff_xy=(0.0, 0.0)):
+#     # special flight for test and milestone 1 test and milestone 2 RMS goal
+#     start = [0.0, 0.0, z]
+#     for x, y in centers:
+#         end = [x - takeoff_xy[0], y - takeoff_xy[1], z]
 
-        drone_client.move_smooth(start, end, 0.0, speed)
-        drone_client.move(*end, 0.0, hover)
-        start = end
-    drone_client.move_smooth(start, [0.0, 0.0, z], 0.0, speed)
+#         drone_client.move_smooth(start, end, 0.0, speed)
+#         drone_client.move(*end, 0.0, hover)
+#         start = end
+#     drone_client.move_smooth(start, [0.0, 0.0, z], 0.0, speed)
+
+def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover=0.5, takeoff_xy=(0.0, 0.0)):
+    # special flight for test and milestone 1 test and milestone 2 RMS goal
+    home = (0.0, 0.0, z)
+    ox, oy = takeoff_xy
+    prev = home
+    for x, y in centers:
+        wp = (x - ox, y - oy, z)
+        drone_client.followPath([prev, wp], v=speed)
+        drone_client.hover(hover)
+        prev = wp
+    drone_client.followPath([prev, home], v=speed)
