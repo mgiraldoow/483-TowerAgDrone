@@ -110,7 +110,7 @@ def refill(drone_client):
 
     drone_client.takeoff(z=Z)
     drone_client.activate_scan(True)
-    drone_client.time_log(f'REFILL: done, water {crops.water:.3f}')
+    drone_client.time_log(f'REFILL: done, water {crops.WATER:.3f}')
 
 
 def water(drone_client, results):
@@ -119,12 +119,12 @@ def water(drone_client, results):
         name = r['crop']
         if name not in crops.CROPS:   # bare (None) or 'unknown'
             continue
-        if crops.water < crops.CROPS[name]['water']:
+        if crops.WATER < crops.CROPS[name]['water']:
             refill(drone_client)
         fly(drone_client, [r['center']], WATER_SPEED)
         drone_client.bob()
         crops.use_water(name)
-        drone_client.time_log(f'WATERED {name} in cell ({r["row"]}, {r["col"]}), water left {crops.water:.3f}')
+        drone_client.time_log(f'WATERED {name} in cell ({r["row"]}, {r["col"]}), water left {crops.WATER:.3f}')
 
 
 def run(drone_client, g):

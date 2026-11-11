@@ -19,8 +19,8 @@ import grid
 
 os.makedirs(data_dir, exist_ok=True)
 
-data_filename = 'm2t12.json'
-griddata_filename = 'm2t12_griddata.json'
+data_filename = 'm2t4.json'
+griddata_filename = 'm2t4_griddata.json'
 data_path = os.path.join(data_dir, data_filename)
 griddata_path = os.path.join(data_dir, griddata_filename)
 
@@ -31,10 +31,10 @@ uri = 'radio://0/25/2M/E7E7E7E7E7'
 marker_deck_name = 'marker_deck_20'
 marker_deck_ids = [21, 22, 23, 24]
 
-use_mocap = True
+use_mocap = False
 
-use_controller = False
-use_observer = False
+use_controller = True
+use_observer = True
 gains_filename = os.path.join(ROOT, 'gains.json') if use_controller else None
 
 # Specify the variables you want to log at 100 Hz from the drone

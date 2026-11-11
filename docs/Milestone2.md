@@ -17,10 +17,10 @@
 | BENCHMARK | 0.064 | 0.094 | 0.029 | 0.042 | 0.051 | 0.085 |
 | CUSTOM | 0.064 | 0.086 | 0.014 | 0.055 | 0.012 | 0.010 |
 
-Maximum RMS ratio: 1.308
+$\mu_{max}$: 1.308
 
 ### 4) Use 4 anchor data; create a grid for plotting using a calibrated field of 4 placed anchors.
-    Demonstration in checkoff meeting, grid from grid.py
+    Demonstration in checkoff meeting, grid from grid.py and shown with plots
 
 ### 5) Make 1 tower; Print all mounts and components designed, purchase sand + PVC and assemble in full. 
     Shown physically in checkoff meeting

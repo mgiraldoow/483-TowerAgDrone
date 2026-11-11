@@ -10,25 +10,23 @@ CROP_SCANNING_PARAM = 'ae483par.crop_scanning'
 
 class MyCrazyflieClient(CrazyflieClient):
     def __init__(self, *args, **kwargs):
-        self.events = []      # filled by time_log()
-        self.setpoint = None  # last commanded [x, y, z]
+        self.events = []
+        self.setpoint = None
         self._t0 = None
         super().__init__(*args, **kwargs)
-    
-    ### logic helpers
+
     def time_log(self, note=''):
         t = time.time()
         if self._t0 is None:
             self._t0 = t
-        p = self.position().tolist()
-        
+        log = self.data.get(POSITION[0], {})
+        have_data = bool(log.get('data'))
         event = {
             'note': note,
-            't_drone': self._last_drone_time,
+            't_drone': log['time'][-1] if have_data else None,
             't_elapsed': t - self._t0,
-            'p': p,
+            'p': self.position().tolist() if have_data else None,
         }
-
         self.events.append(event)
         print(f'[{event["t_elapsed"]:7.2f} s] {note}')
         return event

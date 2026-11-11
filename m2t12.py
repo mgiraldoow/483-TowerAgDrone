@@ -31,7 +31,7 @@ uri = 'radio://0/25/2M/E7E7E7E7E7'
 marker_deck_name = 'marker_deck_20'
 marker_deck_ids = [21, 22, 23, 24]
 
-use_mocap = True
+use_mocap = False
 
 use_controller = True
 use_observer = True
@@ -116,7 +116,6 @@ try:
     if use_mocap:
         mocap_client = QualisysClient([{'name': marker_deck_name, 'callback': None}])
 
-    drone_client.arm()
     crops.tolerance(drone_client)
     drone_client.activate_scan(True)
     drone_client.time_log('BENCH START')
@@ -125,42 +124,46 @@ try:
         d = drone_client.data[name]['data']
         return d[-1] if d else float('nan')
  
-    # One crop found = one visit, from when something slides under the drone until
-    # it is gone again. Its water is taken when it leaves, for the TALLEST height
-    # seen during the visit (same rule as scan.classify).
-    print(f'\n{"time":>7} {"raw":>7} {"p_z":>7} {"r":>7} {"crop":>7} hold {"water":>6}  crop name')
+    z_ref = 0.5          # cruise height [m], same as scan.Z
+    # True:  water follows "as crop" (lift and lower the drone by hand)
+    # False: water follows the firmware detection (hold still, slide crops under)
+    lift_test = True
+    print(f'\n{"time":>7} {"raw":>7} {"p_z":>7} {"r":>7} {"crop":>7} hold {"water":>6}  {"crop name":10s}'
+          f' {"drop":>6}  as crop')
     last, tallest, t_start = None, 0.0, time.time()
     while True:
         h = latest('crop.height')
-        if h != h:                           # NaN: nothing logged yet
+        raw = latest('crop.raw')
+        if h != h or raw != raw:
             time.sleep(0.2)
             continue
         name = crops.identify(h)
-        print(f'{time.time() - t_start:7.1f} {latest("crop.raw"):7.3f} {latest("ae483log.p_z"):7.3f} '
-              f'{latest("ae483log.r"):7.3f} {h:7.3f} {latest("crop.hold"):4.0f}  {crops.water:6.3f}  {name}')
+        drop = z_ref - raw
+        h_test = drop if lift_test else h        # the height the water logic uses
+        name_test = crops.identify(h_test)
+        print(f'{time.time() - t_start:7.1f} {raw:7.3f} {latest("ae483log.p_z"):7.3f} '
+              f'{latest("ae483log.r"):7.3f} {h:7.3f} {latest("crop.hold"):4.0f}  {crops.WATER:6.3f}  {str(name):10s}'
+              f' {drop:6.3f}  {crops.identify(drop)}')
  
         if last is not None and h != last:
             drone_client.time_log(f'EDGE {last:.3f} -> {h:.3f} m ({name})')
         last = h
  
-        if name is not None:
-            tallest = max(tallest, h)
+        if name_test is not None:
+            tallest = max(tallest, h_test)
         elif tallest > 0:
             found = crops.identify(tallest)
             if found in crops.CROPS:
-                if crops.water < crops.CROPS[found]['water']:
+                if crops.WATER < crops.CROPS[found]['water']:
                     crops.refill()
-                    drone_client.time_log(f'REFILL, water {crops.water:.3f}')
+                    drone_client.time_log(f'REFILL, water {crops.WATER:.3f}')
                 crops.use_water(found)
-                drone_client.time_log(f'FOUND {found} (tallest {tallest:.3f} m), water left {crops.water:.3f}')
+                drone_client.time_log(f'FOUND {found} (tallest {tallest:.3f} m), water left {crops.WATER:.3f}')
             else:
                 drone_client.time_log(f'FOUND something {tallest:.3f} m tall ({found}): no water')
             tallest = 0.0
         time.sleep(0.2)
-
-    # Pause after landing
-    drone_client.stop(1.0)
-
+ 
 except KeyboardInterrupt:
     print('\nInterrupted - stopping the motors and saving whatever data were collected.')
 
