@@ -20,6 +20,13 @@ static bool use_observer = false;
 static bool reset_observer = false;
 static bool gains_are_set = false;
 
+static float current_z = 0.0f;
+static bool crop_scanning = false;
+
+static float tol = 0.0f;
+
+static uint16_t tof_count_last = 0;
+
 // State
 static float p_x = 0.0f;
 static float p_y = 0.0f;
@@ -63,25 +70,25 @@ static float r = 0.0f;
 static float a_z = 0.0f;
 
 // Loco positions and distances
-static float x0 = 0.0f;
-static float y0 = 0.0f;
-static float z0 = 0.0f;
-static float d0 = 0.0f;
+static float tx0 = 0.0f;
+static float ty0 = 0.0f;
+static float tz0 = 0.0f;
+static float td0 = 0.0f;
 
-static float x1 = 0.0f;
-static float y1 = 0.0f;
-static float z1 = 0.0f;
-static float d1 = 0.0f;
+static float tx1 = 0.0f;
+static float ty1 = 0.0f;
+static float tz1 = 0.0f;
+static float td1 = 0.0f;
 
-static float x2 = 0.0f;
-static float y2 = 0.0f;
-static float z2 = 0.0f;
-static float d2 = 0.0f;
+static float tx2 = 0.0f;
+static float ty2 = 0.0f;
+static float tz2 = 0.0f;
+static float td2 = 0.0f;
 
-static float x3 = 0.0f;
-static float y3 = 0.0f;
-static float z3 = 0.0f;
-static float d3 = 0.0f;
+static float tx3 = 0.0f;
+static float ty3 = 0.0f;
+static float tz3 = 0.0f;
+static float td3 = 0.0f;
 
 // Constants
 static float k_flow = 4.09255568f;
@@ -151,28 +158,28 @@ void ae483UpdateWithDistance(distanceMeasurement_t *meas)
   //  meas->distance  float     the measured distance
 
   if (meas->anchorId == 0) {
-    x0 = meas->x;
-    y0 = meas->y;
-    z0 = meas->z;
-    d0 = meas->distance;
+    tx0 = meas->x;
+    ty0 = meas->y;
+    tz0 = meas->z;
+    td0 = meas->distance;
   }
   if (meas->anchorId == 1) {
-    x1 = meas->x;
-    y1 = meas->y;
-    z1 = meas->z;
-    d1 = meas->distance;
+    tx1 = meas->x;
+    ty1 = meas->y;
+    tz1 = meas->z;
+    td1 = meas->distance;
   }
   if (meas->anchorId == 2) {
-    x2 = meas->x;
-    y2 = meas->y;
-    z2 = meas->z;
-    d2 = meas->distance;
+    tx2 = meas->x;
+    ty2 = meas->y;
+    tz2 = meas->z;
+    td2 = meas->distance;
   }
   if (meas->anchorId == 3) {
-    x3 = meas->x;
-    y3 = meas->y;
-    z3 = meas->z;
-    d3 = meas->distance;
+    tx3 = meas->x;
+    ty3 = meas->y;
+    tz3 = meas->z;
+    td3 = meas->distance;
   }
 }
 
@@ -240,8 +247,61 @@ void controllerAE483(control_t *control,
     return;
   }
 
+  if (crop_scanning) {
+    if (tof_count != tof_count_last) {
+      tof_count_last = tof_count;
+
+      float surface = p_z - tof_distance;
+      
+      if (fabsf(surface - crop_height) > crop_tol) {
+        crop_count++;
+        crop_sum += surface;
+
+        if (crop_count < crop_needed) {
+          r_hold = true;
+        } else {
+          crop_height = fmaxf(crop_sum / crop_count, 0.0f);
+
+          crop_count = 0;
+          crop_sum = 0.0f;
+          r_hold = false;
+        }
+      } else {
+        crop_count = 0;
+        crop_sum = 0.0f;
+        r_hold = false;
+      }
+      r_meas = tof_distance + crop_height;
+    }
+  } else {
+    crop_height = 0.0f;
+    crop_count = 0;
+    crop_sum = 0.0f;
+    r_hold = false;
+    r_meas = tof_distance;
+    tof_count_last = tof_count;
+  }
+
+  r = r_hold ? p_z : r_meas;
+
+
+  // float rtol[2] = {current_z - tol, current_z + tol};
+  
+  // if (crop_scanning) {
+  //   if (r <= rtol[0]) {
+  //     r = tof_distance + ;
+  //   } else if (r >= rtol[1]) {
+  //     r = tof_distance -  ;
+  //   } else {
+  //     r = tof_distance;
+  //   }
+  // } else {
+  //   r = tof_distance;
+  // }
+
+
   // Set all four motor power commands to zero
- // Desired position
+  // Desired position
   p_x_des = setpoint->position.x;
   p_y_des = setpoint->position.y;
   p_z_des = setpoint->position.z;
@@ -253,7 +313,7 @@ void controllerAE483(control_t *control,
   a_z = g * sensors->acc.z;
   n_x = flow_dpixelx;
   n_y = flow_dpixely;
-  r = tof_distance;
+  
 
   // Torques by finite difference
   tau_x = J_x * (w_x - w_x_old) / dt;
@@ -298,7 +358,7 @@ void controllerAE483(control_t *control,
     float v_y_dot = -g * phi - 0.2352767170f * n_y_err;
     float v_z_dot = a_z - g - 78.0554266f * r_err;
 
-    
+
     // Update state estimates
 
     p_x += dt * p_x_dot;
@@ -413,28 +473,28 @@ LOG_GROUP_STOP(ae483log)
 
 // log of truth params
 LOG_GROUP_START(trueposlog)
-LOG_ADD(LOG_FLOAT,       x0,                     &x0)
-LOG_ADD(LOG_FLOAT,       y0,                     &y0)
-LOG_ADD(LOG_FLOAT,       z0,                     &z0)
+LOG_ADD(LOG_FLOAT,       tx0,                     &tx0)
+LOG_ADD(LOG_FLOAT,       ty0,                     &ty0)
+LOG_ADD(LOG_FLOAT,       tz0,                     &tz0)
 
-LOG_ADD(LOG_FLOAT,       x1,                     &x1)
-LOG_ADD(LOG_FLOAT,       y1,                     &y1)
-LOG_ADD(LOG_FLOAT,       z1,                     &z1)
+LOG_ADD(LOG_FLOAT,       tx1,                     &tx1)
+LOG_ADD(LOG_FLOAT,       ty1,                     &ty1)
+LOG_ADD(LOG_FLOAT,       tz1,                     &tz1)
 
-LOG_ADD(LOG_FLOAT,       x2,                     &x2)
-LOG_ADD(LOG_FLOAT,       y2,                     &y2)
-LOG_ADD(LOG_FLOAT,       z2,                     &z2)
+LOG_ADD(LOG_FLOAT,       tx2,                     &tx2)
+LOG_ADD(LOG_FLOAT,       ty2,                     &ty2)
+LOG_ADD(LOG_FLOAT,       tz2,                     &tz2)
 
-LOG_ADD(LOG_FLOAT,       x3,                     &x3)
-LOG_ADD(LOG_FLOAT,       y3,                     &y3)
-LOG_ADD(LOG_FLOAT,       z3,                     &z3)
+LOG_ADD(LOG_FLOAT,       tx3,                     &tx3)
+LOG_ADD(LOG_FLOAT,       ty3,                     &ty3)
+LOG_ADD(LOG_FLOAT,       tz3,                     &tz3)
 LOG_GROUP_STOP(trueposlog)
 
 LOG_GROUP_START(dlog)
-LOG_ADD(LOG_FLOAT,       d0,                     &d0)
-LOG_ADD(LOG_FLOAT,       d1,                     &d1)
-LOG_ADD(LOG_FLOAT,       d2,                     &d2)
-LOG_ADD(LOG_FLOAT,       d3,                     &d3)
+LOG_ADD(LOG_FLOAT,       td0,                     &td0)
+LOG_ADD(LOG_FLOAT,       td1,                     &td1)
+LOG_ADD(LOG_FLOAT,       td2,                     &td2)
+LOG_ADD(LOG_FLOAT,       td3,                     &td3)
 LOG_GROUP_STOP(dlog)
 
 
@@ -444,6 +504,7 @@ PARAM_GROUP_START(ae483par)
 PARAM_ADD(PARAM_UINT8,     use_observer,            &use_observer)
 PARAM_ADD(PARAM_UINT8,     reset_observer,          &reset_observer)
 PARAM_ADD(PARAM_UINT8,     gains_are_set,           &gains_are_set)
+PARAM_ADD(PARAM_UINT8,     crop_scanning,           &crop_scanning)
 PARAM_GROUP_STOP(ae483par)
 
 //                1234567890123456789012345 <-- max total length

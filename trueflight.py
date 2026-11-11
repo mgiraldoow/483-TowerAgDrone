@@ -1,16 +1,31 @@
 ###################################
 # IMPORTS
 
-import json
 import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = HERE if os.path.exists(os.path.join(HERE, 'grid.py')) else os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+
+data_dir = os.path.join(ROOT, 'data')
+
+import json
 from ae483.clients import QualisysClient
 from tools.myclients import MyCrazyflieClient
 
 import hud
-import breaking.survey as survey
+import survey
 import grid
 import crops
 import scan
+
+os.makedirs(data_dir, exist_ok=True)
+
+data_filename = 'm2t12.json'
+griddata_filename = 'm2t12_griddata.json'
+data_path = os.path.join(data_dir, data_filename)
+griddata_path = os.path.join(data_dir, griddata_filename)
 
 ###################################
 # PARAMETERS
@@ -23,10 +38,7 @@ use_mocap = True
 
 use_controller = False
 use_observer = False
-gains_filename = 'gains.json' if use_controller else None
-
-# Specify the name of the file in which to save flight data
-data_filename = 'm1t5_.json'
+gains_filename = os.path.join(ROOT, 'gains.json') if use_controller else None
 
 # Specify the variables you want to log at 100 Hz from the drone
 variables = [
@@ -62,13 +74,13 @@ variables = [
 	'pm.batteryLevel',
 
     # true tower pos
-    'trueposlog.x0', 'trueposlog.y0', 'trueposlog.z0',
-    'trueposlog.x1', 'trueposlog.y1', 'trueposlog.z1',
-    'trueposlog.x2', 'trueposlog.y2', 'trueposlog.z2',
-    'trueposlog.x3', 'trueposlog.y3', 'trueposlog.z3',
+    'trueposlog.tx0', 'trueposlog.ty0', 'trueposlog.tz0',
+    'trueposlog.tx1', 'trueposlog.ty1', 'trueposlog.tz1',
+    'trueposlog.tx2', 'trueposlog.ty2', 'trueposlog.tz2',
+    'trueposlog.tx3', 'trueposlog.ty3', 'trueposlog.tz3',
 
     # distances
-    'dlog.d0', 'dlog.d1', 'dlog.d2', 'dlog.d3'
+    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3'
 ]
 
 ###################################
@@ -97,7 +109,6 @@ drone_client = MyCrazyflieClient(
 
 mocap_client = None
 
-griddata_filename = 'flight_griddata_.json'
 height = 0.5
 try:
     drone_client.wait_until_ready()
@@ -120,14 +131,20 @@ try:
     corners = survey.Survey()
 
 
-    centers = grid.Grid(corners, griddata_filename)
+    centers = grid.Grid(corners, griddata_path)
 
     # does the thing, with recursive checking for water and going
-    while(scan.cells_checked < scan.cells):
-        if(crops.WATER > max(c["water"] for c in crops.CROPS.values())):
-            scan.Scan(centers, griddata_filename)
-        else:
-            drone_client.home()
+    while i < len(cells):
+        if crops.water < crops.max_water():
+            refill_at_home(drone_client)      # home → scanning off → land → refill → take off → scanning on
+            continue                          # retry the SAME cell, full tank
+        n0 = len(drone_client.crop_events)
+        scan.fly_cell(drone_client, cells[i], ...)
+        name, center = crops.classify_cell(drone_client.crop_events[n0:])   # only this cell's edges
+        if name in crops.CROPS:
+            spray(drone_client, name, center)
+            crops.use_water(name)
+        i += 1
     
 
 
@@ -173,11 +190,6 @@ finally:
     # read at all.
 
     # write to data folder for cleaner structure
-
-    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
-    os.makedirs(data_dir, exist_ok=True)
-
-    data_path = os.path.join(data_dir, data_filename)
 
     temporary_filename = data_path + '.partial'
     with open(temporary_filename, 'w') as outfile:

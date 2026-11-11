@@ -4,6 +4,9 @@ import time
 import numpy as np
 from ae483.clients import CrazyflieClient
 
+CROP_SCANNING_PARAM = 'ae483par.crop_scanning'
+
+
 POSITION = ['ae483log.p_x', 'ae483log.p_y', 'ae483log.p_z']
 
 class MyCrazyflieClient(CrazyflieClient):
@@ -30,6 +33,13 @@ class MyCrazyflieClient(CrazyflieClient):
         for v in logconf.variables:
             self.data[v.name]['time'].append(timestamp / 1e3)
             self.data[v.name]['data'].append(data[v.name])
+
+    def activate_scan(self, tf = True):
+        self.cf.param.set_value(CROP_SCANNING_PARAM, 0)
+
+        if tf == True:
+            self.cf.param.set_value(CROP_SCANNING_PARAM, 1)
+        
 
     def position(self):
         # x, y, z state estimate for current moment

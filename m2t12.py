@@ -1,13 +1,28 @@
 ###################################
 # IMPORTS
 
-import json
 import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = HERE if os.path.exists(os.path.join(HERE, 'grid.py')) else os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+
+data_dir = os.path.join(ROOT, 'data')
+
+import json
 from ae483.clients import QualisysClient
 from tools.myclients import MyCrazyflieClient
 
-import M1SurveyResults
-import grid
+import crops
+import scan
+
+os.makedirs(data_dir, exist_ok=True)
+
+data_filename = 'm2t12.json'
+griddata_filename = 'm2t12_griddata.json'
+data_path = os.path.join(data_dir, data_filename)
+griddata_path = os.path.join(data_dir, griddata_filename)
 
 ###################################
 # PARAMETERS
@@ -18,12 +33,9 @@ marker_deck_ids = [21, 22, 23, 24]
 
 use_mocap = True
 
-use_controller = True
-use_observer = True
-gains_filename = 'gains.json' if use_controller else None
-
-# Specify the name of the file in which to save flight data
-data_filename = 'm2t3_custom.json'
+use_controller = False
+use_observer = False
+gains_filename = os.path.join(ROOT, 'gains.json') if use_controller else None
 
 # Specify the variables you want to log at 100 Hz from the drone
 variables = [
@@ -59,13 +71,13 @@ variables = [
 	'pm.batteryLevel',
 
     # true tower pos
-    'trueposlog.x0', 'trueposlog.y0', 'trueposlog.z0',
-    'trueposlog.x1', 'trueposlog.y1', 'trueposlog.z1',
-    'trueposlog.x2', 'trueposlog.y2', 'trueposlog.z2',
-    'trueposlog.x3', 'trueposlog.y3', 'trueposlog.z3',
+    'trueposlog.tx0', 'trueposlog.ty0', 'trueposlog.tz0',
+    'trueposlog.tx1', 'trueposlog.ty1', 'trueposlog.tz1',
+    'trueposlog.tx2', 'trueposlog.ty2', 'trueposlog.tz2',
+    'trueposlog.tx3', 'trueposlog.ty3', 'trueposlog.tz3',
 
     # distances
-    'dlog.d0', 'dlog.d1', 'dlog.d2', 'dlog.d3'
+    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3'
 ]
 
 ###################################
@@ -94,7 +106,6 @@ drone_client = MyCrazyflieClient(
 
 mocap_client = None
 
-griddata_filename = 'flight_griddata_.json'
 height = 0.5
 try:
     drone_client.wait_until_ready()
@@ -103,21 +114,27 @@ try:
     if use_mocap:
         mocap_client = QualisysClient([{'name': marker_deck_name, 'callback': None}])
 
-    # Start
     drone_client.arm()
     drone_client.stop(2.0)
+    drone_client.setpoint = [0.0, 0.0, 0.0]
 
-    drone_client.Htakeoff(height)
-    corners = M1SurveyResults.M1Survey()
+    # Printing 
 
-    centers = grid.Grid(corners, griddata_filename)
+    # does the thing, with recursive checking for water and going
+    while(scan.cells_checked < scan.cells):
+        if(crops.WATER > max(c["water"] for c in crops.CROPS.values())):
+            scan.scanFake()
+            # scan.Scan(centers, griddata_filename)
+        else:
+            drone_client.home()
     
-    grid.GridFlight(drone_client, centers)
 
-    drone_client.Hland(height)
-    # End
+
+    drone_client.land(height)
+    drone_client.time_log('END')
+
+    # Pause after landing
     drone_client.stop(1.0)
-
 
 except KeyboardInterrupt:
     print('\nInterrupted - stopping the motors and saving whatever data were collected.')
@@ -155,11 +172,6 @@ finally:
     # read at all.
 
     # write to data folder for cleaner structure
-
-    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
-    os.makedirs(data_dir, exist_ok=True)
-
-    data_path = os.path.join(data_dir, data_filename)
 
     temporary_filename = data_path + '.partial'
     with open(temporary_filename, 'w') as outfile:

@@ -1,4 +1,5 @@
 # Ignore ColdFusion cache directories
+__cfcache__/
 .cfcache/
 
 # Ignore Python cache directories
