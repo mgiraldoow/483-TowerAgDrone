@@ -4,14 +4,18 @@ import time
 import numpy as np
 from ae483.clients import CrazyflieClient
 
-CROP_SCANNING_PARAM = 'ae483par.crop_scanning'
-
 
 POSITION = ['ae483log.p_x', 'ae483log.p_y', 'ae483log.p_z']
+CROP_SCANNING_PARAM = 'ae483par.crop_scanning'
 
 class MyCrazyflieClient(CrazyflieClient):
+    def __init__(self, *args, **kwargs):
+        self.events = []      # filled by time_log()
+        self.setpoint = None  # last commanded [x, y, z]
+        self._t0 = None
+        super().__init__(*args, **kwargs)
+    
     ### logic helpers
-
     def time_log(self, note=''):
         t = time.time()
         if self._t0 is None:
@@ -29,25 +33,17 @@ class MyCrazyflieClient(CrazyflieClient):
         print(f'[{event["t_elapsed"]:7.2f} s] {note}')
         return event
 
-    def _log_data(self, timestamp, data, logconf):
-        for v in logconf.variables:
-            self.data[v.name]['time'].append(timestamp / 1e3)
-            self.data[v.name]['data'].append(data[v.name])
-
-    def activate_scan(self, tf = True):
-        self.cf.param.set_value(CROP_SCANNING_PARAM, 0)
-
-        if tf == True:
-            self.cf.param.set_value(CROP_SCANNING_PARAM, 1)
+    def activate_scan(self, on=True):
+        # enable or disable the crop scanning mode in the c
+        self.cf.param.set_value(CROP_SCANNING_PARAM, 1 if on else 0)
         
 
     def position(self):
         # x, y, z state estimate for current moment
         return np.array([self.data[n]['data'][-1] for n in POSITION])
     
-    setpoint = None 
     def here(self):
-        # NEW: last commanded point, or the estimate if nothing commanded yet
+        # last commanded point, or the estimate if nothing commanded yet
         return list(self.setpoint) if self.setpoint is not None else self.position().tolist()
 
 
@@ -124,11 +120,18 @@ class MyCrazyflieClient(CrazyflieClient):
     def followPath(self, path, yaw = 0.0, v = 0.3):
         for (x0, y0, z0), (x1, y1, z1) in zip(path, path[1:]):
             self.move_smooth([x0, y0, z0], [x1, y1, z1], yaw, v)
+    
+    def hover(self, dt, yaw=0.0):
+        self.move(*self.here(), yaw, dt)
 
-    def hover(self, dt, yaw = 0.0):
-        self.move(*self.setpoint, yaw, dt)
+    def home(self, x=0.0, y=0.0, v=0.3):
+        # fly home, wait to land
+        p = self.here()
+        self.move_smooth(p, [x, y, p[2]], 0.0, v)
+        self.hover(1.0)
 
-    def bob(self, dz=0.1, yaw = 0.0, v = 0.1):
-        p = tuple(self.setpoint)
-        up = (p[0], p[1], p[2] + dz)
-        self.followPath([p, up, p], yaw, v)
+    def bob(self, dz=0.1, yaw=0.0, v=0.1):
+        # bob up and down to show watering
+        p = self.here()
+        self.followPath([p, [p[0], p[1], p[2] + dz], p], yaw, v)
+

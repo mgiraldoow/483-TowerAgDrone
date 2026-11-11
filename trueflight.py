@@ -22,8 +22,8 @@ import scan
 
 os.makedirs(data_dir, exist_ok=True)
 
-data_filename = 'm2t12.json'
-griddata_filename = 'm2t12_griddata.json'
+data_filename = 'trueflight.json'
+griddata_filename = 'trueflight_griddata.json'
 data_path = os.path.join(data_dir, data_filename)
 griddata_path = os.path.join(data_dir, griddata_filename)
 
@@ -36,8 +36,10 @@ marker_deck_ids = [21, 22, 23, 24]
 
 use_mocap = True
 
-use_controller = False
-use_observer = False
+use_controller = True
+use_observer = True
+
+do_survey = True
 gains_filename = os.path.join(ROOT, 'gains.json') if use_controller else None
 
 # Specify the variables you want to log at 100 Hz from the drone
@@ -48,10 +50,10 @@ variables = [
     'ae483log.psi', 'ae483log.theta', 'ae483log.phi',
     'ae483log.v_x', 'ae483log.v_y', 'ae483log.v_z',
 
-    # State estimates (default observer)
-    'stateEstimate.x', 'stateEstimate.y', 'stateEstimate.z',
-    'stateEstimate.yaw', 'stateEstimate.pitch', 'stateEstimate.roll',
-    'stateEstimate.vx', 'stateEstimate.vy', 'stateEstimate.vz',
+    # # State estimates (default observer)
+    # 'stateEstimate.x', 'stateEstimate.y', 'stateEstimate.z',
+    # 'stateEstimate.yaw', 'stateEstimate.pitch', 'stateEstimate.roll',
+    # 'stateEstimate.vx', 'stateEstimate.vy', 'stateEstimate.vz',
 
     # Measurements
     'ae483log.w_x', 'ae483log.w_y', 'ae483log.w_z',
@@ -62,25 +64,26 @@ variables = [
     # Desired position (custom controller)
     'ae483log.p_x_des', 'ae483log.p_y_des', 'ae483log.p_z_des',
 
-    # Desired position (default controller)
-    'ctrltarget.x', 'ctrltarget.y', 'ctrltarget.z',
+    # # Desired position (default controller)
+    # 'ctrltarget.x', 'ctrltarget.y', 'ctrltarget.z',
 
     # Motor power commands
     'ae483log.m_1', 'ae483log.m_2', 'ae483log.m_3', 'ae483log.m_4',
 
     # bat
-    'pm.vbat',
-	'pm.state',
-	'pm.batteryLevel',
+    'pm.vbat', 'pm.state', 'pm.batteryLevel',
 
-    # true tower pos
-    'trueposlog.tx0', 'trueposlog.ty0', 'trueposlog.tz0',
-    'trueposlog.tx1', 'trueposlog.ty1', 'trueposlog.tz1',
-    'trueposlog.tx2', 'trueposlog.ty2', 'trueposlog.tz2',
-    'trueposlog.tx3', 'trueposlog.ty3', 'trueposlog.tz3',
+    # # true tower pos
+    # 'trueposlog.tx0', 'trueposlog.ty0', 'trueposlog.tz0',
+    # 'trueposlog.tx1', 'trueposlog.ty1', 'trueposlog.tz1',
+    # 'trueposlog.tx2', 'trueposlog.ty2', 'trueposlog.tz2',
+    # 'trueposlog.tx3', 'trueposlog.ty3', 'trueposlog.tz3',
 
     # distances
-    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3'
+    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3',
+
+    # crops
+    'crop.height', 'crop.hold', 'crop.raw',
 ]
 
 ###################################
@@ -109,7 +112,8 @@ drone_client = MyCrazyflieClient(
 
 mocap_client = None
 
-height = 0.5
+g = None
+results = None
 try:
     drone_client.wait_until_ready()
     drone_client.set_gains(gains)
@@ -121,34 +125,31 @@ try:
     drone_client.stop(2.0)
     drone_client.setpoint = [0.0, 0.0, 0.0]
 
-    # Printing 
-    # Waiting for HUD(Change everything to wait() for start in HUD)
+    # Waiting for HUD
     hud.launch()
-    
+
     drone_client.time_log('START')
-    survey.SurveyFlight(drone_client)
-    drone_client.time_log('SURVEY DONE')
-    corners = survey.Survey()
+    drone_client.takeoff(z=scan.Z)
+    crops.tolerance(drone_client)
+    drone_client.activate_scan(True)   # on before anything flies over the field
 
+    # Field: survey -> corners -> grid
+    if do_survey:
+        t0 = drone_client.time_log('SURVEY START')['t_drone']
+        survey.SurveyFlight(drone_client)
+        t1 = drone_client.time_log('SURVEY DONE')['t_drone']
+        corners = survey.Survey(drone_client.data, t0, t1)
+    else:
+        corners = grid.load(griddata_path)['corners']
+    g = grid.Grid(corners, griddata_path)
 
-    centers = grid.Grid(corners, griddata_path)
+    # Scan everything, classify from the log, water, refill when needed
+    results = scan.run(drone_client, g)
 
-    # does the thing, with recursive checking for water and going
-    while i < len(cells):
-        if crops.water < crops.max_water():
-            refill_at_home(drone_client)      # home → scanning off → land → refill → take off → scanning on
-            continue                          # retry the SAME cell, full tank
-        n0 = len(drone_client.crop_events)
-        scan.fly_cell(drone_client, cells[i], ...)
-        name, center = crops.classify_cell(drone_client.crop_events[n0:])   # only this cell's edges
-        if name in crops.CROPS:
-            spray(drone_client, name, center)
-            crops.use_water(name)
-        i += 1
+    drone_client.home(*scan.HOME)
     
-
-
-    drone_client.land(height)
+    drone_client.activate_scan(False)
+    drone_client.land()
     drone_client.time_log('END')
 
     # Pause after landing
@@ -182,6 +183,10 @@ finally:
     data['drone'] = drone_client.data
     data['mocap'] = mocap_client.data.get(marker_deck_name, {}) if use_mocap and mocap_client is not None else {}
     data['bodies'] = mocap_client.data if use_mocap and mocap_client is not None else {}
+    data['events'] = drone_client.events
+    data['grid'] = g
+    data['results'] = results
+
 
     # Write flight data to a file. We write to a temporary file first and then
     # rename it, which is an operation the operating system does all at once.

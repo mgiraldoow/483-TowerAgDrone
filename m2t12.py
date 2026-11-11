@@ -11,11 +11,11 @@ sys.path.insert(0, ROOT)
 data_dir = os.path.join(ROOT, 'data')
 
 import json
+import time
 from ae483.clients import QualisysClient
 from tools.myclients import MyCrazyflieClient
 
 import crops
-import scan
 
 os.makedirs(data_dir, exist_ok=True)
 
@@ -33,8 +33,10 @@ marker_deck_ids = [21, 22, 23, 24]
 
 use_mocap = True
 
-use_controller = False
-use_observer = False
+use_controller = True
+use_observer = True
+
+
 gains_filename = os.path.join(ROOT, 'gains.json') if use_controller else None
 
 # Specify the variables you want to log at 100 Hz from the drone
@@ -45,10 +47,10 @@ variables = [
     'ae483log.psi', 'ae483log.theta', 'ae483log.phi',
     'ae483log.v_x', 'ae483log.v_y', 'ae483log.v_z',
 
-    # State estimates (default observer)
-    'stateEstimate.x', 'stateEstimate.y', 'stateEstimate.z',
-    'stateEstimate.yaw', 'stateEstimate.pitch', 'stateEstimate.roll',
-    'stateEstimate.vx', 'stateEstimate.vy', 'stateEstimate.vz',
+    # # State estimates (default observer)
+    # 'stateEstimate.x', 'stateEstimate.y', 'stateEstimate.z',
+    # 'stateEstimate.yaw', 'stateEstimate.pitch', 'stateEstimate.roll',
+    # 'stateEstimate.vx', 'stateEstimate.vy', 'stateEstimate.vz',
 
     # Measurements
     'ae483log.w_x', 'ae483log.w_y', 'ae483log.w_z',
@@ -59,25 +61,26 @@ variables = [
     # Desired position (custom controller)
     'ae483log.p_x_des', 'ae483log.p_y_des', 'ae483log.p_z_des',
 
-    # Desired position (default controller)
-    'ctrltarget.x', 'ctrltarget.y', 'ctrltarget.z',
+    # # Desired position (default controller)
+    # 'ctrltarget.x', 'ctrltarget.y', 'ctrltarget.z',
 
     # Motor power commands
     'ae483log.m_1', 'ae483log.m_2', 'ae483log.m_3', 'ae483log.m_4',
 
     # bat
-    'pm.vbat',
-	'pm.state',
-	'pm.batteryLevel',
+    'pm.vbat', 'pm.state', 'pm.batteryLevel',
 
-    # true tower pos
-    'trueposlog.tx0', 'trueposlog.ty0', 'trueposlog.tz0',
-    'trueposlog.tx1', 'trueposlog.ty1', 'trueposlog.tz1',
-    'trueposlog.tx2', 'trueposlog.ty2', 'trueposlog.tz2',
-    'trueposlog.tx3', 'trueposlog.ty3', 'trueposlog.tz3',
+    # # true tower pos
+    # 'trueposlog.tx0', 'trueposlog.ty0', 'trueposlog.tz0',
+    # 'trueposlog.tx1', 'trueposlog.ty1', 'trueposlog.tz1',
+    # 'trueposlog.tx2', 'trueposlog.ty2', 'trueposlog.tz2',
+    # 'trueposlog.tx3', 'trueposlog.ty3', 'trueposlog.tz3',
 
     # distances
-    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3'
+    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3',
+
+    # crops
+    'crop.height', 'crop.hold', 'crop.raw',
 ]
 
 ###################################
@@ -106,7 +109,6 @@ drone_client = MyCrazyflieClient(
 
 mocap_client = None
 
-height = 0.5
 try:
     drone_client.wait_until_ready()
     drone_client.set_gains(gains)
@@ -115,23 +117,46 @@ try:
         mocap_client = QualisysClient([{'name': marker_deck_name, 'callback': None}])
 
     drone_client.arm()
-    drone_client.stop(2.0)
-    drone_client.setpoint = [0.0, 0.0, 0.0]
-
-    # Printing 
-
-    # does the thing, with recursive checking for water and going
-    while(scan.cells_checked < scan.cells):
-        if(crops.WATER > max(c["water"] for c in crops.CROPS.values())):
-            scan.scanFake()
-            # scan.Scan(centers, griddata_filename)
-        else:
-            drone_client.home()
-    
-
-
-    drone_client.land(height)
-    drone_client.time_log('END')
+    crops.tolerance(drone_client)
+    drone_client.activate_scan(True)
+    drone_client.time_log('BENCH START')
+ 
+    def latest(name):
+        d = drone_client.data[name]['data']
+        return d[-1] if d else float('nan')
+ 
+    # One crop found = one visit, from when something slides under the drone until
+    # it is gone again. Its water is taken when it leaves, for the TALLEST height
+    # seen during the visit (same rule as scan.classify).
+    print(f'\n{"time":>7} {"raw":>7} {"p_z":>7} {"r":>7} {"crop":>7} hold {"water":>6}  crop name')
+    last, tallest, t_start = None, 0.0, time.time()
+    while True:
+        h = latest('crop.height')
+        if h != h:                           # NaN: nothing logged yet
+            time.sleep(0.2)
+            continue
+        name = crops.identify(h)
+        print(f'{time.time() - t_start:7.1f} {latest("crop.raw"):7.3f} {latest("ae483log.p_z"):7.3f} '
+              f'{latest("ae483log.r"):7.3f} {h:7.3f} {latest("crop.hold"):4.0f}  {crops.water:6.3f}  {name}')
+ 
+        if last is not None and h != last:
+            drone_client.time_log(f'EDGE {last:.3f} -> {h:.3f} m ({name})')
+        last = h
+ 
+        if name is not None:
+            tallest = max(tallest, h)
+        elif tallest > 0:
+            found = crops.identify(tallest)
+            if found in crops.CROPS:
+                if crops.water < crops.CROPS[found]['water']:
+                    crops.refill()
+                    drone_client.time_log(f'REFILL, water {crops.water:.3f}')
+                crops.use_water(found)
+                drone_client.time_log(f'FOUND {found} (tallest {tallest:.3f} m), water left {crops.water:.3f}')
+            else:
+                drone_client.time_log(f'FOUND something {tallest:.3f} m tall ({found}): no water')
+            tallest = 0.0
+        time.sleep(0.2)
 
     # Pause after landing
     drone_client.stop(1.0)
@@ -164,6 +189,8 @@ finally:
     data['drone'] = drone_client.data
     data['mocap'] = mocap_client.data.get(marker_deck_name, {}) if use_mocap and mocap_client is not None else {}
     data['bodies'] = mocap_client.data if use_mocap and mocap_client is not None else {}
+    data['events'] = drone_client.events
+
 
     # Write flight data to a file. We write to a temporary file first and then
     # rename it, which is an operation the operating system does all at once.

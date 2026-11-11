@@ -77,7 +77,7 @@ variables = [
     'trueposlog.tx3', 'trueposlog.ty3', 'trueposlog.tz3',
 
     # distances
-    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3'
+    'dlog.td0', 'dlog.td1', 'dlog.td2', 'dlog.td3',
 ]
 
 ###################################

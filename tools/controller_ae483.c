@@ -20,12 +20,16 @@ static bool use_observer = false;
 static bool reset_observer = false;
 static bool gains_are_set = false;
 
-static float current_z = 0.0f;
-static bool crop_scanning = false;
-
-static float tol = 0.0f;
-
-static uint16_t tof_count_last = 0;
+// Crop detection: correct the z-ranger for crops BEFORE the observer uses it
+static bool     crop_scanning = false;  // param: on only at cruise height
+static float    crop_tol = 0.025f;      // param: [m] mismatch that counts as a new surface (half a block)
+static uint8_t  crop_needed = 3;        // param: z-ranger samples in a row to accept it (40 Hz -> 75 ms)
+static float    crop_height = 0.0f;     // log: height of the surface under the drone [m]
+static uint8_t  crop_count = 0;         // samples of mismatch so far
+static float    crop_sum = 0.0f;
+static bool     r_hold = false;         // log: true while a mismatch is unconfirmed (r = p_z)
+static float    r_meas = 0.0f;          // corrected range: distance to the FLOOR [m]
+static uint16_t tof_count_last = 0;     // last z-ranger sample handled (tof_count++ in ae483UpdateWithTOF)
 
 // State
 static float p_x = 0.0f;
@@ -490,6 +494,12 @@ LOG_ADD(LOG_FLOAT,       ty3,                     &ty3)
 LOG_ADD(LOG_FLOAT,       tz3,                     &tz3)
 LOG_GROUP_STOP(trueposlog)
 
+LOG_GROUP_START(crop)
+LOG_ADD(LOG_FLOAT,       height,                 &crop_height)
+LOG_ADD(LOG_UINT8,       hold,                   &r_hold)
+LOG_ADD(LOG_FLOAT,       raw,                    &tof_distance)
+LOG_GROUP_STOP(crop)
+
 LOG_GROUP_START(dlog)
 LOG_ADD(LOG_FLOAT,       td0,                     &td0)
 LOG_ADD(LOG_FLOAT,       td1,                     &td1)
@@ -505,6 +515,8 @@ PARAM_ADD(PARAM_UINT8,     use_observer,            &use_observer)
 PARAM_ADD(PARAM_UINT8,     reset_observer,          &reset_observer)
 PARAM_ADD(PARAM_UINT8,     gains_are_set,           &gains_are_set)
 PARAM_ADD(PARAM_UINT8,     crop_scanning,           &crop_scanning)
+PARAM_ADD(PARAM_FLOAT,     crop_tol,                &crop_tol)
+PARAM_ADD(PARAM_UINT8,     crop_needed,             &crop_needed)
 PARAM_GROUP_STOP(ae483par)
 
 //                1234567890123456789012345 <-- max total length
