@@ -5,33 +5,20 @@
 
 # Use
 
-Setup: drone on the tape mark OFFSET m out from edge AB, centeredish, +x pointing A -> B.
+Setup: drone on the takeoff mark and roughly centered on AD, with its +x (front) pointing A -> B, into the field. Tower IDs must match the corners:
+0 = A, 1 = B, 2 = C, 3 = D.
 
-    D ---- C
-    |      |        
-    A ---- B
-        x
+Field
++x, A-B (into the field)
++y, D-A (the drone's left)
 
-Initial position at x about 24in away
-
-corners come out with A = (0, 0), B on +x
-survey.py: survey flight, then solve for the anchor corners A, B, C, D.
-
-
-# TODO
-
-Add warning for not square enough
-(^* Make legal for rectangles too if detected as rectangleish shape)
-
-Z ranger tolerance +- addition of block height rather than injection 
+    B ---- C
+    |      |
+    A ---- D
+        |  <- about 24 in
+        x  <- takeoff
 
 
-Make it so it logs during survey and then lands and does computer does the corner calcs before taking off again. 
-
-Live updating on HUD
-- _logData
-- move function timeout
-- append to thing for matplotlib
-
-Changing/Sending XYZ of corners to the crazyflie software? for having our true position?(or actually just do by hand and to then compare the calcs against that true position)
-
+Set FLIGHT at the top of flight.py to a file in flights/ and run flight.py. Each flight is a
+fly(drone_client, results) function that runs inside flight.py's try; flight.py connects, sends
+the gains, and saves everything (plus whatever the flight put in results) to data/FLIGHT_HHMMSS.json.

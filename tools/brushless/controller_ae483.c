@@ -5,6 +5,8 @@
 #include "param.h"
 #include "num.h"
 #include "math3d.h"
+#include <math.h>
+
 
 // Sensor measurements
 // - tof (from the z ranger on the flow deck)
@@ -15,21 +17,35 @@ static uint16_t flow_count = 0;
 static float flow_dpixelx = 0.0f;
 static float flow_dpixely = 0.0f;
 
+
 // Parameters
 static bool use_observer = false;
 static bool reset_observer = false;
 static bool gains_are_set = false;
 
-// Crop detection: correct the z-ranger for crops BEFORE the observer uses it
-static bool     crop_scanning = false;  // param: on only at cruise height
-static float    crop_tol = 0.025f;      // param: [m] mismatch that counts as a new surface (half a block)
-static uint8_t  crop_needed = 3;        // param: z-ranger samples in a row to accept it (40 Hz -> 75 ms)
-static float    crop_height = 0.0f;     // log: height of the surface under the drone [m]
-static uint8_t  crop_count = 0;         // samples of mismatch so far
-static float    crop_sum = 0.0f;
-static bool     r_hold = false;         // log: true while a mismatch is unconfirmed (r = p_z)
-static float    r_meas = 0.0f;          // corrected range: distance to the FLOOR [m]
-static uint16_t tof_count_last = 0;     // last z-ranger sample handled (tof_count++ in ae483UpdateWithTOF)
+
+// Crop detection
+static bool crop_scanning = false;
+// half a block of mismatch
+static float crop_tol = 0.0f;
+// z ranger samples in a row to accept it
+static uint8_t crop_needed = 3;
+static uint8_t crop_count = 0;
+static float crop_sum = 0.0f;
+
+// height of the surface
+static float crop_height = 0.0f;
+
+// true if no mismatch yet
+static bool r_hold = false;
+static float r_meas = 0.0f;
+
+// taller than any crop
+static float crop_max = 0.19f;
+static float tof_min = 0.22f;
+// last z ranger sample
+static uint16_t tof_count_last = 0;
+
 
 // State
 static float p_x = 0.0f;
@@ -50,16 +66,19 @@ static float e_x = 0.0f;    // integrated error in p_x
 static float e_y = 0.0f;    // integrated error in p_y
 static float e_z = 0.0f;    // integrated error in p_z
 
+
 // Input
 static float tau_x = 0.0f;
 static float tau_y = 0.0f;
 static float tau_z = 0.0f;
 static float f_z = 0.0f;
 
+
 // Desired position
 static float p_x_des = 0.0f;
 static float p_y_des = 0.0f;
 static float p_z_des = 0.0f;
+
 
 // Motor power command
 static uint16_t m_1 = 0;
@@ -67,51 +86,49 @@ static uint16_t m_2 = 0;
 static uint16_t m_3 = 0;
 static uint16_t m_4 = 0;
 
+
 // Measurements
 static float n_x = 0.0f;
 static float n_y = 0.0f;
 static float r = 0.0f;
 static float a_z = 0.0f;
 
-// Loco positions and distances
-static float tx0 = 0.0f;
-static float ty0 = 0.0f;
-static float tz0 = 0.0f;
+
+// Ranges
 static float td0 = 0.0f;
-
-static float tx1 = 0.0f;
-static float ty1 = 0.0f;
-static float tz1 = 0.0f;
 static float td1 = 0.0f;
-
-static float tx2 = 0.0f;
-static float ty2 = 0.0f;
-static float tz2 = 0.0f;
 static float td2 = 0.0f;
-
-static float tx3 = 0.0f;
-static float ty3 = 0.0f;
-static float tz3 = 0.0f;
 static float td3 = 0.0f;
+
+
+// Anchors
+static float tx0 = NAN, ty0 = NAN, tz0 = NAN;
+static float tx1 = NAN, ty1 = NAN, tz1 = NAN;
+static float tx2 = NAN, ty2 = NAN, tz2 = NAN;
+static float tx3 = NAN, ty3 = NAN, tz3 = NAN;
+
 
 // Constants
 static float k_flow = 4.09255568f;
 static float g = 9.81f;
-static float p_z_eq = 0.5f; // FIXME: replace with your choice of equilibrium height
+static float p_z_eq = 0.5f;
+
 
 // Measurement errors
 static float n_x_err = 0.0f;
 static float n_y_err = 0.0f;
 static float r_err = 0.0f;
 
+
 // For time delay
 static float tau_x_cmd = 0.0f;    // tau_x command
 static float tau_y_cmd = 0.0f;    // tau_y command
 static float w_x_old = 0.0f;      // value of w_x from previous time step
 static float w_y_old = 0.0f;      // value of w_y from previous time step
-static float J_x = 1.1275458695300369e-05f; 
-static float J_y = 1.1275458695300369e-05f; 
+static float J_x = 1.62e-05f;
+static float J_y = 1.74e-05f;
 static float dt = 0.002f;         // time step (corresponds to 500 Hz)
+
 
 // Gains (these are set by flight.py - do not edit the values here)
 static float eq_tau_x_cmd = 0.0f;
@@ -135,6 +152,7 @@ static float eq_f_z = 0.0f;
 static float k_f_z_p_z = 0.0f;
 static float k_f_z_v_z = 0.0f;
 static float k_f_z_e_z = 0.0f;
+
 
 void ae483UpdateWithTOF(tofMeasurement_t *tof)
 {
@@ -228,7 +246,6 @@ void ae483UpdateWithData(const struct AE483Data* data)
   // Exactly what "x", "y", and "z" mean in this context is up to you.
 }
 
-
 void controllerAE483Init(void)
 {
   // Do nothing
@@ -254,30 +271,44 @@ void controllerAE483(control_t *control,
   if (crop_scanning) {
     if (tof_count != tof_count_last) {
       tof_count_last = tof_count;
-
+      // height of whatever is under the drone
       float surface = p_z - tof_distance;
-      
       if (fabsf(surface - crop_height) > crop_tol) {
+        // adds an instance of it mismatching
         crop_count++;
         crop_sum += surface;
-
         if (crop_count < crop_needed) {
+          // not confirmed yet so observer ignores z-ranger to stop jumping
           r_hold = true;
         } else {
-          crop_height = fmaxf(crop_sum / crop_count, 0.0f);
-
+          // now a confirmed new surface height
+          crop_height = crop_sum / crop_count;
+          if (crop_height < crop_tol) {
+            // back on the floor
+            crop_height = 0.0f;
+          }
           crop_count = 0;
           crop_sum = 0.0f;
           r_hold = false;
         }
       } else {
+        // floor is normal, ignore any jump
         crop_count = 0;
         crop_sum = 0.0f;
         r_hold = false;
       }
+      // ensure the corrected range is never less than the minimum range to avoid collapsing the height after 1 off measurement
+      if (crop_height > crop_max || tof_distance < tof_min) {
+        crop_height = 0.0f;
+        crop_count = 0;
+        crop_sum = 0.0f;
+        r_hold = false;
+      }
+      // distance to the floor
       r_meas = tof_distance + crop_height;
     }
   } else {
+    // scanning off
     crop_height = 0.0f;
     crop_count = 0;
     crop_sum = 0.0f;
@@ -285,26 +316,8 @@ void controllerAE483(control_t *control,
     r_meas = tof_distance;
     tof_count_last = tof_count;
   }
-
   r = r_hold ? p_z : r_meas;
 
-
-  // float rtol[2] = {current_z - tol, current_z + tol};
-  
-  // if (crop_scanning) {
-  //   if (r <= rtol[0]) {
-  //     r = tof_distance + ;
-  //   } else if (r >= rtol[1]) {
-  //     r = tof_distance -  ;
-  //   } else {
-  //     r = tof_distance;
-  //   }
-  // } else {
-  //   r = tof_distance;
-  // }
-
-
-  // Set all four motor power commands to zero
   // Desired position
   p_x_des = setpoint->position.x;
   p_y_des = setpoint->position.y;
@@ -315,9 +328,12 @@ void controllerAE483(control_t *control,
   w_y = radians(sensors->gyro.y);
   w_z = radians(sensors->gyro.z);
   a_z = g * sensors->acc.z;
-  n_x = flow_dpixelx;
-  n_y = flow_dpixely;
-  
+  // fixes flow deck constant, velocity off before
+  n_x = 0.8381f * flow_dpixelx;   
+  n_y = 0.8381f * flow_dpixely;
+  // n_x = flow_dpixelx;
+  // n_y = flow_dpixely;
+  // r = tof_distance;
 
   // Torques by finite difference
   tau_x = J_x * (w_x - w_x_old) / dt;
@@ -345,26 +361,29 @@ void controllerAE483(control_t *control,
     // can take several seconds.
   
   } else if (use_observer) {
+    // Compute each element of:
+    //   C x + D u - y
+
+    p_z_eq = fmaxf(0.1f, p_z - crop_height);
     n_x_err = k_flow * (v_x / p_z_eq - w_y) - n_x;
     n_y_err = k_flow * (v_y / p_z_eq + w_x) - n_y;
     r_err = p_z - r;
     
-    float p_x_dot = v_x;
-    float p_y_dot = v_y;
+    //float p_x_dot = v_x;
+    //float p_y_dot = v_y;
+    float p_x_dot = v_x * cosf(psi) - v_y * sinf(psi);
+    float p_y_dot = v_x * sinf(psi) + v_y * cosf(psi);
     float psi_dot = w_z;
-
+    
     float p_z_dot = v_z - 18.5458326f * r_err;
     float theta_dot = w_y - 0.0136195585f * n_x_err;
     float phi_dot = w_x + 0.0151666054f * n_y_err;
-
  
     float v_x_dot = g * theta - 0.214433101f * n_x_err;
     float v_y_dot = -g * phi - 0.2352767170f * n_y_err;
     float v_z_dot = a_z - g - 78.0554266f * r_err;
 
-
-    // Update state estimates
-
+    // Update estimates
     p_x += dt * p_x_dot;
     p_y += dt * p_y_dot;
     p_z += dt * p_z_dot;
@@ -376,7 +395,6 @@ void controllerAE483(control_t *control,
     v_x += dt * v_x_dot;
     v_y += dt * v_y_dot;
     v_z += dt * v_z_dot;
-    
   } else {
     p_x = state->position.x;
     p_y = state->position.y;
@@ -392,27 +410,38 @@ void controllerAE483(control_t *control,
   if (setpoint->mode.z == modeDisable) {
     // If there is no desired position, then all
     // motor power commands should be zero
-
     m_1 = 0;
     m_2 = 0;
     m_3 = 0;
     m_4 = 0;
-    
+
+    // Reset the integrated errors
+    e_x = 0.0f;
+    e_y = 0.0f;
+    e_z = 0.0f;
+
+    // stop angles and estimates from drifting while the drone lands between flights
+    theta = 0.0f;
+    phi = 0.0f;
+    v_x = 0.0f;
+    v_y = 0.0f;
+    v_z = 0.0f;
   } else {
     // Otherwise, motor power commands should be
     // chosen by the controller
+
     // Estimate e_x, e_y, e_z by Forward Euler
     e_x += dt * (p_x - p_x_des);
     e_y += dt * (p_y - p_y_des);
     e_z += dt * (p_z - p_z_des);
 
-    // FIXME (CONTROLLER GOES HERE)
+    // CONTROLLER 
     tau_x_cmd = eq_tau_x_cmd - (k_tau_x_cmd_p_y * (p_y - p_y_des) + k_tau_x_cmd_phi * phi + k_tau_x_cmd_v_y * v_y + k_tau_x_cmd_w_x * w_x + k_tau_x_cmd_tau_x * tau_x + k_tau_x_cmd_e_y * e_y);
     tau_y_cmd = eq_tau_y_cmd - (k_tau_y_cmd_p_x * (p_x - p_x_des) + k_tau_y_cmd_theta * theta + k_tau_y_cmd_v_x * v_x + k_tau_y_cmd_w_y * w_y + k_tau_y_cmd_tau_y * tau_y + k_tau_y_cmd_e_x * e_x);
     tau_z = eq_tau_z - (k_tau_z_psi * psi + k_tau_z_w_z * w_z);
     f_z = eq_f_z - (k_f_z_p_z * (p_z - p_z_des) + k_f_z_v_z * v_z + k_f_z_e_z * e_z);
 
-    // FIXME (METHOD OF POWER DISTRIBUTION GOES HERE)
+    // METHOD OF POWER DISTRIBUTION
     m_1 = limitUint16( -2606882.2f * tau_x_cmd -2606882.2f * tau_y_cmd -229357798.2f * tau_z + 91240.9f * f_z );
     m_2 = limitUint16( -2606882.2f * tau_x_cmd + 2606882.2f * tau_y_cmd + 229357798.2f * tau_z + 91240.9f * f_z );
     m_3 = limitUint16( 2606882.2f * tau_x_cmd + 2606882.2f * tau_y_cmd -229357798.2f * tau_z + 91240.9f * f_z );
@@ -475,25 +504,6 @@ LOG_ADD(LOG_FLOAT,       r,                      &r)
 LOG_ADD(LOG_FLOAT,       a_z,                    &a_z)
 LOG_GROUP_STOP(ae483log)
 
-// log of truth params
-LOG_GROUP_START(trueposlog)
-LOG_ADD(LOG_FLOAT,       tx0,                     &tx0)
-LOG_ADD(LOG_FLOAT,       ty0,                     &ty0)
-LOG_ADD(LOG_FLOAT,       tz0,                     &tz0)
-
-LOG_ADD(LOG_FLOAT,       tx1,                     &tx1)
-LOG_ADD(LOG_FLOAT,       ty1,                     &ty1)
-LOG_ADD(LOG_FLOAT,       tz1,                     &tz1)
-
-LOG_ADD(LOG_FLOAT,       tx2,                     &tx2)
-LOG_ADD(LOG_FLOAT,       ty2,                     &ty2)
-LOG_ADD(LOG_FLOAT,       tz2,                     &tz2)
-
-LOG_ADD(LOG_FLOAT,       tx3,                     &tx3)
-LOG_ADD(LOG_FLOAT,       ty3,                     &ty3)
-LOG_ADD(LOG_FLOAT,       tz3,                     &tz3)
-LOG_GROUP_STOP(trueposlog)
-
 LOG_GROUP_START(crop)
 LOG_ADD(LOG_FLOAT,       height,                 &crop_height)
 LOG_ADD(LOG_UINT8,       hold,                   &r_hold)
@@ -507,6 +517,21 @@ LOG_ADD(LOG_FLOAT,       td2,                     &td2)
 LOG_ADD(LOG_FLOAT,       td3,                     &td3)
 LOG_GROUP_STOP(dlog)
 
+//                1234567890123456789012345 <-- max total length
+PARAM_GROUP_START(truepos)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tx0, &tx0)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, ty0, &ty0)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tz0, &tz0)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tx1, &tx1)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, ty1, &ty1)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tz1, &tz1)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tx2, &tx2)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, ty2, &ty2)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tz2, &tz2)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tx3, &tx3)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, ty3, &ty3)
+PARAM_ADD(PARAM_FLOAT | PARAM_RONLY, tz3, &tz3)
+PARAM_GROUP_STOP(truepos)
 
 //                1234567890123456789012345 <-- max total length
 //                group   .name

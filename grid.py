@@ -1,12 +1,18 @@
 import json
+import os
+
 import numpy as np
 
-# hardcoded to 3, want to make it variable by detected W and H
-ROWS, COLS = 3, 3
+# data folder, where flights save their griddata files
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
+
+# the short side of the field gets SHORT_CELLS cells, the long side as many as keep the cells
+# about square: round(SHORT_CELLS * long / short), so a 3.0 x 1.5 m field is 3 x 6
+SHORT_CELLS = 3
 
 
 def point(corners, u, v):
-    # coords to list
+    # field point at (u, v), u along A -> B and v along A -> D, each 0 to 1
     A, B, C, D = np.asarray(corners, dtype=float)[:, :2]
     u = np.asarray(u, dtype=float)[..., None]
     v = np.asarray(v, dtype=float)[..., None]
@@ -39,17 +45,26 @@ def cells_of(g, p):
 
 
 def cell_of(g, p):
-    # (row, col) of one position [x, y], or None if it is outside the field.  
+    # (row, col) of one position [x, y], or None if it is outside the field
     row, col = cells_of(g, np.asarray(p, dtype=float)[None, :2])
     return None if row[0] < 0 else (int(row[0]), int(col[0]))
 
 
-def Grid(corners, filename=None, rows=ROWS, cols=COLS):
-    # Build a grid from the four corners
+def cell_counts(W, H, short=SHORT_CELLS):
+    # (rows, cols): cols split W (the A->B direction, u), rows split H (the A->D direction, v)
+    if W <= H:
+        return max(short, int(round(short * H / W))), short
+    return short, max(short, int(round(short * W / H)))
+
+
+def Grid(corners, filename=None, rows=None, cols=None):
+    # build a grid from the four corners, u runs A -> B (cols) and v runs A -> D (rows)
     c = np.asarray(corners, dtype=float)
     A, B, C, D = c[:, :2]
     W = (np.linalg.norm(B - A) + np.linalg.norm(C - D)) / 2
     H = (np.linalg.norm(D - A) + np.linalg.norm(C - B)) / 2
+    if rows is None or cols is None:
+        rows, cols = cell_counts(W, H)
 
     cells = []
     for col in range(cols): 
@@ -68,7 +83,6 @@ def Grid(corners, filename=None, rows=ROWS, cols=COLS):
         'corners': c.tolist(),
         'size': [float(W), float(H)],
         'cells': cells,
-        'centers': [cell['center'] for cell in cells],  # kept for GridFlight
     }
     if filename is not None:
         with open(filename, 'w') as f:
@@ -77,20 +91,21 @@ def Grid(corners, filename=None, rows=ROWS, cols=COLS):
 
 
 def load(filename):
-    # use saved files
+    # grid from a saved griddata file
     with open(filename) as f:
         saved = json.load(f)
-    return Grid(saved['corners'], rows=saved.get('rows', ROWS), cols=saved.get('cols', COLS))
+    return Grid(saved['corners'], rows=saved.get('rows'), cols=saved.get('cols'))
 
 
-def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover=0.5, takeoff_xy=(0.0, 0.0)):
-    # special flight for milestone 1 test and milestone 2 RMS goal
-    home = (0.0, 0.0, z)
-    ox, oy = takeoff_xy
-    prev = home
-    for x, y in centers:
-        wp = (x - ox, y - oy, z)
-        drone_client.followPath([prev, wp], v=speed)
-        drone_client.hover(hover)
-        prev = wp
-    drone_client.followPath([prev, home], v=speed)
+# def GridFlight(drone_client, centers, z=0.5, speed=0.20, hover=0.5, takeoff_xy=(0.0, 0.0)):
+#     # special flight for milestone 1 test and milestone 2 RMS goal (legacy/ only)
+#     # centers is now [c['center'] for c in g['cells']], and followPath starts from here()
+#     home = (0.0, 0.0, z)
+#     ox, oy = takeoff_xy
+#     prev = home
+#     for x, y in centers:
+#         wp = (x - ox, y - oy, z)
+#         drone_client.followPath([prev, wp], v=speed)
+#         drone_client.hover(hover)
+#         prev = wp
+#     drone_client.followPath([prev, home], v=speed)

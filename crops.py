@@ -4,9 +4,9 @@ import numpy as np
 # resource meter
 WATER_TANK = 1.0
 WATER = WATER_TANK
-CROP_TOL = 0.025
-# 4x4x2 blocks
-BLOCK_HEIGHT = 2.0*0.0254 # in to m
+CROP_TOL = 0.019
+# 3.5x3.5x1.5 blocks
+BLOCK_HEIGHT = 1.5*0.0254 # in to m
 
 WATER_BASE = 0.2
 # Params
@@ -24,10 +24,6 @@ CROPS = {
         "height": 1*BLOCK_HEIGHT
     }
 }
-
-def max_water():
-    # max water of a crop
-    return max(c["water"] for c in CROPS.values())
 
 def identify(measured_height, max_err = BLOCK_HEIGHT / 2):
     # closest crop by height

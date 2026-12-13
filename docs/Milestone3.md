@@ -8,10 +8,12 @@
 
 | TrueFlight | RMSE in $p_x$ | RMSE in $p_y$ | RMSE in $p_z$ | RMSE in $\psi$ | RMSE in $\theta$ | RMSE in $\phi$ |
 | :--: | :--: | :--: | :--: | :--: | :--: | :--: |
-| PREVIOUS | 0.016 | 0.023 | 0.041 | 0.056 | 0.016 | 0.021 |
-| CURRENT | 0.030 | 0.039 | 0.053 | 0.017 | 0.012 | 0.009 |
+| PREVIOUS | 0.064 | 0.086 | 0.014 | 0.055 | 0.012 | 0.010 |
+| CURRENT | 0.030 | 0.039 | 0.010 | 0.017 | 0.012 | 0.009 |
   
-### 2) 2) Reduce flight time; make sure to achieve full flight within 60-120 sec. 
+$\mu_{max}$: 1.0
+
+### 2) Reduce flight time; make sure to achieve full flight within 60-120 sec. 
     Shown in m3results.ipynb
 
 ### 3) Crops with refueling; add drone “bob up/down” to indicate watering, and decrease water level from water resource accordingly. If it is determined that water is too low to water a crop, go to home and “refuel” and return and continue flight.
