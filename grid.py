@@ -6,8 +6,7 @@ import numpy as np
 # data folder, where flights save their griddata files
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 
-# the short side of the field gets SHORT_CELLS cells, the long side as many as keep the cells
-# about square: round(SHORT_CELLS * long / short), so a 3.0 x 1.5 m field is 3 x 6
+# the short side has this min
 SHORT_CELLS = 3
 
 

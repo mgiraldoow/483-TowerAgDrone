@@ -1,0 +1,131 @@
+\begin{table}[H]
+\caption{\label{tab:files-and-folders} Table of files in Files and folders}
+\centering
+
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\hline
+
+Files & Use \\\hline
+
+\texttt{flight.py} & Select a flight from \texttt{flights/\allowbreak{}} (\texttt{FLIGHT}), radio channel, logged variables and gains, connects, and runs \texttt{fly()} and saves \texttt{data/\allowbreak{}FLIGHT\_\allowbreak{}HHMMSS.json} \\
+\texttt{survey.py} & Survey of the field from the tower ranges. \texttt{SurveyFlight} flies set path from estimate. \texttt{SurveyRanges}uses the ranges only. \texttt{Survey} uses the ranges and position estimate. Returns corners A, B, C, D in the takeoff frame and checks for misfit. \\
+\texttt{grid.py} & From the corners creates the 3 x N cell grid from the side lengths. Made the grids in \texttt{data/\allowbreak{}} and \texttt{results/\allowbreak{}current\_\allowbreak{}grid.png}. \\
+\texttt{scan.py} & Has scan, detect and water. Per cell corner to corner zigzag or sweeping, live crop detection from \texttt{crop.height}. Water flight with refill logic. \\
+\texttt{crops.py} & Crop table with height and water qty, \texttt{identify()} by height, the water tank. \\
+\texttt{hud.py} & Display in its own process, includes field, grid, live position, planned path, found crops, water bar, and Start/Stop. \\
+\texttt{gains.json} & Controller gains \\
+\texttt{set\_\allowbreak{}truepos.yaml} & Tower positions to load into the anchors with cfclient. \\
+\texttt{FlightAnalysis.ipynb} & Survey, tracking and crop test analysis of the \texttt{trueflight} and \texttt{scantestflightnohud} logs. Needs pandas. \\
+\texttt{.gitignore} & Ignores caches, \texttt{.vscode/\allowbreak{}} and \texttt{breaking/\allowbreak{}}, which was folder of WIP code to avoid committing. \\
+
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\label{tab:files-and-folders} Table of files in Files and folders}
+\centering
+
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\hline
+
+Files & Use \\\hline
+
+\texttt{trueflight.py} & Survey, scan, water. \\
+\texttt{trueflightnohud.py} & Same without the HUD. \\
+\texttt{surveytestflightnohud.py} & Survey only, then solves with both \texttt{SurveyRanges} and \texttt{Survey}. \\
+\texttt{scantestflightnohud.py} & Scan and water test on a 1 m straight line over a thin strip field. \\
+\texttt{hovertest.py} & Take off, hold 10 s over the mark, land. \\
+\texttt{flightobstest.py} & Three 0.5 m squares, added logs the integral error. \\
+\texttt{telemetry.py} & Live table of position, attitude, tower ranges and battery, plus the tower positions. \\
+\texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.py} & Makes \texttt{flights} importable. \\
+
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\label{tab:files-and-folders} Table of files in Files and folders}
+\centering
+
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\hline
+
+Files & Use \\\hline
+
+\texttt{myclients.py} & Misc functions used in flights and some root files. \\
+\texttt{brushed/\allowbreak{}controller\_\allowbreak{}ae483.c} & Base firmware with custom observer with the added crop height detection, tower ranges, and setting anchor positions. \\
+\texttt{brushless/\allowbreak{}controller\_\allowbreak{}ae483.c} & Same but for brushless drone. \\
+\texttt{\_\allowbreak{}\_\allowbreak{}init\_\allowbreak{}\_\allowbreak{}.py} & Makes \texttt{tools} importable. \\
+
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\label{tab:files-and-folders} Table of files in Files and folders}
+\centering
+
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\hline
+
+Files & Use \\\hline
+
+\texttt{README.md} & This file. \\
+\texttt{Milestone1.md}, \texttt{Milestone2.md}, \texttt{Milestone3.md} & Milestone goals and how each was shown. \\
+
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\label{tab:files-and-folders} Table of files in Files and folders}
+\centering
+
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\hline
+
+Files & Use \\\hline
+
+\texttt{cad/\allowbreak{}483\_\allowbreak{}Tower\_\allowbreak{}Assy.SLDASM} & CAD assembly of a tower. \\
+\texttt{cad/\allowbreak{}483\_\allowbreak{}LPSNode\_\allowbreak{}Assy.SLDASM} & CAD assembly of the LPS node and its case. \\
+\texttt{cad/\allowbreak{}Parts/\allowbreak{}} & Part files for both assemblies (printed parts, PVC, hardware, node, battery). \\
+\texttt{images/\allowbreak{}} & Pictures of the towers, node case, crops and full setup. \\
+
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\label{tab:files-and-folders} Table of files in Files and folders}
+\centering
+
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\hline
+
+Files & Use \\\hline
+
+\texttt{RMS\_\allowbreak{}Tests.ipynb} & RMSE of estimate vs setpoint: default and custom, mu\_max, and a flight view of \texttt{trueflightnohud\_\allowbreak{}1}. \\
+\texttt{plots.ipynb} & Draws the grid and plots position, attitude, motors and battery. \\
+\texttt{current\_\allowbreak{}grid.png} & Grid and numbered cell order from \texttt{plots.ipynb}. \\
+\texttt{readme\_\allowbreak{}tables.ipynb} & Turns the tables in this README into LaTeX tables for the report. \\
+\texttt{readme\_\allowbreak{}tables.tex} & Output of \texttt{readme\_\allowbreak{}tables.ipynb}. \\
+
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\caption{\label{tab:files-and-folders} Table of files in Files and folders}
+\centering
+
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.3\textwidth} >{\raggedright\arraybackslash}p{0.62\textwidth}}
+\hline
+
+Files & Use \\\hline
+
+\texttt{video/\allowbreak{}} & Videos of test flights: \texttt{croptest.MOV}, \texttt{scanflighttest.MOV}, \texttt{trueflighttestA.MOV}, \texttt{trueflighttestB.MOV}. \\
+
+\hline
+\end{tabular}
+\end{table}

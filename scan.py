@@ -15,11 +15,10 @@ WATER_SPEED = 0.2
 
 HOME = (0.0, 0.0)
 
-# m, how far inside each cell edge the scan stays
 EDGE_MARGIN = SPACING / 2
-# m, a crop found this close to one already recorded is the same crop (0.15 double counted in sim)
+# m, circle to avoid double count
 MERGE_RADIUS = 0.25
-# crop.height samples in a row (100 Hz) before a run counts as a crop
+# crop.height samples in a row before a run counts as a crop
 MIN_SAMPLES = 3
 
 
